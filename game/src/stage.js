@@ -18,6 +18,7 @@ export function createStage(game) {
     paneTimer: 0,
     labels: [],
     riskShown: -1,
+    overView: false,
     // The staged clock is pinned to a believable moment rather than the long safety clock the
     // scene actually runs on: a screenshot of GALE FRONT should say 0:42, not 15:00.
     clockText: '0:42',
@@ -312,7 +313,14 @@ export function createStage(game) {
       { at: 1.7, run: () => game.forceEvent('gale', 9) },
       { at: 1.8, run: () => { game.hearts.amount = 1; } }, // the one-heart contract, for a few frames
       { at: 1.95, run: () => { game.hearts.amount = game.hearts.max; } },
-      { at: 3.6, run: () => game.endRun('blown out') },
+      {
+        at: 3.6,
+        run: () => {
+          game.endRun('blown out');
+          // The results panel sits over the calm archipelago, not a dead black frame.
+          s.overView = true;
+        },
+      },
     ];
   }
 
@@ -337,6 +345,16 @@ export function createStage(game) {
       const c = game.camera;
       c.position.set(s.cam.pos[0], s.cam.pos[1], s.cam.pos[2]);
       c.lookAt(s.cam.target[0], s.cam.target[1], s.cam.target[2]);
+    }
+    if (s.overView) {
+      // The title's calm, wide view of the archipelago behind the results panel.
+      const c = game.camera;
+      if (c.fov !== 55) {
+        c.fov = 55;
+        c.updateProjectionMatrix();
+      }
+      c.position.set(2, 72, 116);
+      c.lookAt(44, 20, 50);
     }
     for (const l of s.labels) anchor(l.el, l.x, l.y, l.z);
   };
