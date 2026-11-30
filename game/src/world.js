@@ -2,9 +2,9 @@
 // Pure data, no renderer: render.js turns this into meshes. Block ids double as palette entries.
 import { PALETTE, DERIVED, mix } from './palette.js';
 
-export const WORLD_X = 96;
+export const WORLD_X = 256;
 export const WORLD_Y = 48;
-export const WORLD_Z = 96;
+export const WORLD_Z = 256;
 export const SEA_LEVEL = 13;
 
 export const AIR = 0;
@@ -39,9 +39,20 @@ export const HOTBAR = [STONE, WOOD, GLASS, WINDBREAK, WINDMILL, LANTERN];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b) => [b.id, b]));
 
 export const ISLES = [
-  { name: 'Driftwood Cay', cx: 28, cz: 31, r: 18, top: 23, hill: 4 },
-  { name: 'Kestrel Reach', cx: 71, cz: 30, r: 15, top: 25, hill: 5 },
-  { name: 'Lantern Isle', cx: 51, cz: 75, r: 14, top: 22, hill: 3 },
+  { name: 'Driftwood Cay', cx: 28, cz: 31, r: 18, top: 23, hill: 4, lore: 'home cay, where the last mill still turns' },
+  { name: 'Kestrel Reach', cx: 71, cz: 30, r: 15, top: 25, hill: 5, lore: 'the Fallen Temple, its east wall taken by the gales' },
+  { name: 'Lantern Isle', cx: 51, cz: 75, r: 14, top: 22, hill: 3, lore: 'the Tailwind Shrine, where gliders jump' },
+  { name: 'Gull Shoals', cx: 122, cz: 40, r: 17, top: 19, hill: 2, biome: 'dunes', mark: 'lighthouse', lore: "the dune lighthouse still burns for lost gliders" },
+  { name: 'Ember Highlands', cx: 172, cz: 64, r: 26, top: 31, hill: 7, biome: 'peaks', mark: 'mills', lore: "two mills on the high slate, still grinding" },
+  { name: "Weaver's Cay", cx: 104, cz: 112, r: 19, top: 22, hill: 3, mark: 'village', lore: "the weavers' village, whose breakweave holds the wind" },
+  { name: 'Stormbreak Spire', cx: 178, cz: 138, r: 15, top: 34, hill: 8, biome: 'peaks', mark: 'ruin', lore: "a broken shrine on the highest cliff in the sea" },
+  { name: 'Kite Atoll', cx: 60, cz: 150, r: 21, top: 17, hill: 1, biome: 'atoll', mark: 'shrine', lore: "a ring of sand around a quiet lagoon" },
+  { name: 'Sunward Reach', cx: 140, cz: 186, r: 24, top: 26, hill: 4, mark: 'temple', lore: "the Great Wind Temple, where the wind-folk last stood" },
+];
+// Bare rock islets between the isles: sea texture, never counted as isles.
+export const ROCKS = [
+  [96, 35, 3.2], [147, 52, 2.8], [175, 101, 3.4], [159, 162, 3.0], [122, 149, 3.0],
+  [82, 131, 2.8], [55, 112, 3.2], [78, 93, 2.8], [210, 190, 2.6], [30, 196, 2.6],
 ];
 
 export function createWorld(seed = 7) {
@@ -75,15 +86,26 @@ export function createWorld(seed = 7) {
     let h = 6.2 + noise(x * 0.055 + 11.3, z * 0.055 - 4.7) * 2.4;
     let best = -1;
     let bestD = 0;
+    let shore = 1;
     for (let i = 0; i < ISLES.length; i++) {
       const isle = ISLES[i];
       const dx = x - isle.cx;
       const dz = z - isle.cz;
-      const wobble = (noise(x * 0.1 + i * 31, z * 0.1 - i * 17) - 0.5) * 0.26;
-      const d = Math.sqrt(dx * dx + dz * dz) / isle.r + wobble;
+      const wobble = (noise(x * 0.07 + i * 31, z * 0.07 - i * 17) - 0.5) * 0.46
+        + (noise(x * 0.19 - i * 13, z * 0.19 + i * 29) - 0.5) * 0.16;
+      const ang = i * 2.1 + 0.6;
+      const ax = (dx * Math.cos(ang) + dz * Math.sin(ang)) / 1.28;
+      const az = (dz * Math.cos(ang) - dx * Math.sin(ang)) * 1.18;
+      const d = Math.sqrt(ax * ax + az * az) / isle.r + wobble;
       if (d < 1) {
-        const t = Math.pow(1 - d * d, 0.62);
-        const hh = 7.2 + t * (isle.top - 7.2 + isle.hill * t);
+        // rolling hills from noise inside a coast mask, instead of one radial cone
+        const coast = Math.min(1, Math.max(0, (1 - d) / 0.42));
+        const m = coast * coast * (3 - 2 * coast);
+        const hills = noise(x * 0.085 + i * 7.1, z * 0.085 - i * 5.3) * 0.7 + noise(x * 0.2 - i * 3.7, z * 0.2 + i * 9.1) * 0.3;
+        const land = SEA_LEVEL + 1.4 + (isle.top + isle.hill - SEA_LEVEL - 1.4) * (0.25 + 0.75 * hills) * (0.55 + 0.45 * (1 - d));
+        const lagoon = isle.biome === 'atoll' ? Math.min(1, Math.max(0, (d - 0.42) / 0.16)) : 1;
+        const hh = 7.2 + (land - 7.2) * m * lagoon;
+        if (hh > h) shore = Math.min(shore, coast);
         if (hh > h) h = hh;
         // remember which island owns this column (nearest centre wins)
         if (best === -1 || d < bestD) {
@@ -92,19 +114,30 @@ export function createWorld(seed = 7) {
         }
       }
     }
-    return { h: Math.round(h), isle: best };
+    for (let k = 0; k < ROCKS.length; k++) {
+      const [rx, rz, rr] = ROCKS[k];
+      const rd = Math.hypot(x - rx, z - rz) / rr + (noise(x * 0.3 + k, z * 0.3) - 0.5) * 0.5;
+      if (rd < 1) h = Math.max(h, SEA_LEVEL + 0.6 + (1 - rd) * 3.2);
+    }
+    return { h: Math.round(h), isle: best, beach: shore < 0.4 };
   }
 
   for (let z = 0; z < WORLD_Z; z++) {
     for (let x = 0; x < WORLD_X; x++) {
-      const { h, isle } = islandHeight(x, z);
+      const { h, isle, beach } = islandHeight(x, z);
       surface[z * WORLD_X + x] = h;
       isleOf[z * WORLD_X + x] = h > SEA_LEVEL ? isle : -1;
       for (let y = 0; y <= h; y++) {
         let id;
         if (y === 0) id = DEEP;
-        else if (y >= h - 1) id = h > SEA_LEVEL + 1 ? GRASS : SAND;
-        else if (y >= h - 4) id = h > SEA_LEVEL + 2 ? SAND : (h > SEA_LEVEL - 2 ? SAND : DEEP);
+        else if (y >= h - 1) {
+          const biome = isle >= 0 ? ISLES[isle].biome : 'rock';
+          if (biome === 'rock' && h > SEA_LEVEL) id = STONE;
+          else if (biome === 'dunes') id = SAND;
+          else if (biome === 'peaks' && h > SEA_LEVEL + 11) id = STONE;
+          else id = h > SEA_LEVEL + 1 && !(beach && h <= SEA_LEVEL + 3) ? GRASS : SAND;
+        }
+        else if (y >= h - 4) id = h > SEA_LEVEL + 3 && !beach ? (y >= h - 2 ? GRASS : STONE) : (h > SEA_LEVEL - 2 ? SAND : DEEP);
         else id = y < 4 ? DEEP : STONE;
         set(x, y, z, id);
       }
@@ -113,15 +146,15 @@ export function createWorld(seed = 7) {
   }
 
   // A few rock spurs so the skylines are not three soft buns.
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 9; i++) {
     const isle = ISLES[i % ISLES.length];
     const a = rand() * Math.PI * 2;
     const r = isle.r * (0.25 + rand() * 0.55);
     const cx = Math.round(isle.cx + Math.cos(a) * r);
     const cz = Math.round(isle.cz + Math.sin(a) * r);
-    const top = (surface[cz * WORLD_X + cx] ?? SEA_LEVEL) + 1 + Math.floor(rand() * 3);
+    const top = (surface[cz * WORLD_X + cx] ?? SEA_LEVEL) + 1 + Math.floor(rand() * 2);
     for (let y = SEA_LEVEL - 1; y <= Math.min(top, WORLD_Y - 2); y++) {
-      const rad = y > top - 2 ? 0 : 1;
+      const rad = y > top - 1 ? 0 : 1;
       for (let dx = -rad; dx <= rad; dx++) {
         for (let dz = -rad; dz <= rad; dz++) {
           if (get(cx + dx, y, cz + dz) === AIR || get(cx + dx, y, cz + dz) === WATER) set(cx + dx, y, cz + dz, STONE);
@@ -146,6 +179,7 @@ export function createWorld(seed = 7) {
     cz: isle.cz,
     r: isle.r,
     top: isle.top,
+    lore: isle.lore,
     discovered: false,
   }));
 
@@ -176,8 +210,13 @@ export function createWorld(seed = 7) {
     for (let gz = PAD_Z0; gz <= PAD_Z1; gz++) {
       const g = heightAt(gx, gz);
       for (let y = hutBase + 1; y <= hutBase + 7; y++) set(gx, y, gz, AIR);
-      for (let y = Math.min(g + 1, hutBase); y <= hutBase; y++) set(gx, y, gz, SAND);
+      for (let y = Math.min(g + 1, hutBase); y <= hutBase; y++) set(gx, y, gz, GRASS);
       surface[gz * WORLD_X + gx] = hutBase;
+    }
+  }
+  for (let dx = -1; dx <= 7; dx++) {
+    for (let dz = -1; dz <= 7; dz++) {
+      if (dx === -1 || dx === 7 || dz === -1 || dz === 7) set(hutX + dx, hutBase, hutZ + dz, STONE);
     }
   }
   // walls: 7 wide, 4 tall, 7 deep, with a door on the south face
@@ -194,9 +233,16 @@ export function createWorld(seed = 7) {
       }
     }
   }
-  for (let dx = -1; dx <= 7; dx++) {
-    for (let dz = -1; dz <= 7; dz++) put(hutX + dx, hutBase + 4, hutZ + dz, WOOD);
+  // a stepped driftwood gable with a ridge banner, so the hut reads as a home, not a crate
+  for (let k = 0; k <= 4; k++) {
+    for (let dx = -1; dx <= 7; dx++) {
+      for (let dz = -1 + k; dz <= 7 - k; dz++) {
+        if (k > 0 && dz > -1 + k && dz < 7 - k && dx > -1 && dx < 7) continue;
+        put(hutX + dx, hutBase + 4 + k, hutZ + dz, WOOD);
+      }
+    }
   }
+  const hutFlag = { x: hutX + 7.5, y: hutBase + 9, z: hutZ + 3.5 };
   put(hutX + 3, hutBase + 2, hutZ + 3, LANTERN);
   put(hutX + 1, hutBase + 3, hutZ + 1, LANTERN);
 
@@ -230,6 +276,7 @@ export function createWorld(seed = 7) {
     return h > SEA_LEVEL ? h : -1;
   };
   const addShadow = (x, z, y, r, strength) => props.shadows.push({ x, z, y, r, strength });
+  props.flags.push(hutFlag);
 
   function paving(x, z) {
     const h = landAt(x, z);
@@ -245,12 +292,50 @@ export function createWorld(seed = 7) {
     set(x, h + 2, z, LANTERN);
   }
 
+  // A skyglass wind shrine: slate pillars, a stepped skyglass crown, a lamp at its heart and
+  // red banners on the pillar tops, so every isle has a landmark that shows the wind.
+  function shrine(cx, cz, ruined) {
+    const g = landAt(cx, cz);
+    if (g < 0) return -1;
+    const base = g + 1;
+    for (let dx = -3; dx <= 3; dx++) {
+      for (let dz = -3; dz <= 3; dz++) {
+        const h = landAt(cx + dx, cz + dz);
+        for (let y = Math.max(0, h + 1); y < base; y++) set(cx + dx, y, cz + dz, STONE);
+        set(cx + dx, base, cz + dz, STONE);
+        for (let y = base + 1; y <= base + 9; y++) set(cx + dx, y, cz + dz, AIR);
+      }
+    }
+    for (const [px, pz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) {
+      const top = ruined && px > 0 ? 3 : 5;
+      for (let y = 1; y <= top; y++) set(cx + px, base + y, cz + pz, SAND);
+      if (top === 5) props.flags.push({ x: cx + px + 0.5, y: base + 6, z: cz + pz + 0.5 });
+    }
+    for (let d = -3; d <= 3; d++) {
+      if (ruined && d > 0) continue;
+      set(cx + d, base + 6, cz - 3, SAND);
+      set(cx + d, base + 6, cz + 3, SAND);
+      set(cx - 3, base + 6, cz + d, SAND);
+      if (!ruined) set(cx + 3, base + 6, cz + d, SAND);
+    }
+    if (!ruined) {
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) set(cx + dx, base + 7, cz + dz, GLASS);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set(cx + dx, base + 8, cz + dz, GLASS);
+      set(cx, base + 9, cz, LANTERN);
+    }
+    set(cx, base + 1, cz, WOOD);
+    set(cx, base + 2, cz, LANTERN);
+    addShadow(cx + 0.5, cz + 0.5, base, 6, 0.4);
+    return base;
+  }
+
   // -- home isle: the tall mill tower, a stone path and lanterns --
   const towerX = 19;
   const towerZ = 28;
   const towerGround = landAt(towerX, towerZ);
   if (towerGround > 0) {
     const base = towerGround + 1;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { set(towerX + dx, base, towerZ + dz, STONE); set(towerX + dx, base - 1, towerZ + dz, STONE); }
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         for (let dy = 0; dy < 6; dy++) set(towerX + dx, base + dy, towerZ + dz, WINDMILL);
@@ -258,6 +343,8 @@ export function createWorld(seed = 7) {
       }
     }
     set(towerX, base + 6, towerZ, WOOD);
+    set(towerX, base + 7, towerZ, WOOD);
+    props.flags.push({ x: towerX + 0.5, y: base + 8, z: towerZ + 0.5 });
     set(towerX + 1, base + 4, towerZ + 1, LANTERN);
     props.mills.push({ x: towerX, y: base + 6, z: towerZ });
     addShadow(towerX + 0.5, towerZ + 0.5, base, 4.8, 0.4);
@@ -273,31 +360,14 @@ export function createWorld(seed = 7) {
   const homeFlagY = landAt(37, 44);
   if (homeFlagY >= 0) props.flags.push({ x: 37.5, y: homeFlagY + 1, z: 44.5 });
 
-  // -- ruin isle: a broken stone watchtower, arches and fallen blocks --
+  // -- ruin isle: the fallen wind temple, its east half torn down by the gales --
   const ruinX = 71;
   const ruinZ = 30;
-  const ruinGround = landAt(ruinX, ruinZ);
-  if (ruinGround > 0) {
-    const base = ruinGround + 1;
-    for (let dx = 0; dx < 4; dx++) {
-      for (let dz = 0; dz < 4; dz++) {
-        const edge = dx === 0 || dx === 3 || dz === 0 || dz === 3;
-        if (!edge) continue;
-        for (let dy = 0; dy < 10; dy++) {
-          // Torn open at the top and holed through the seaward wall.
-          if (dy > 5 && rand() < 0.34) continue;
-          if (dy === 3 && dx === 0 && dz === 2) continue;
-          if (dy === 8 && dx === 3 && dz <= 1) continue;
-          set(ruinX + dx, base + dy, ruinZ + dz, STONE);
-        }
-      }
-    }
-    set(ruinX, base + 10, ruinZ, STONE);
-    set(ruinX + 3, base + 6, ruinZ + 3, LANTERN);
-    addShadow(ruinX + 2, ruinZ + 2, base, 5.2, 0.42);
-    for (let i = 0; i < 12; i++) {
-      const x = ruinX - 4 + Math.floor(rand() * 12);
-      const z = ruinZ - 3 + Math.floor(rand() * 12);
+  const ruinBase = shrine(ruinX, ruinZ, true);
+  if (ruinBase > 0) {
+    for (let i = 0; i < 10; i++) {
+      const x = ruinX + 2 + Math.floor(rand() * 7);
+      const z = ruinZ - 4 + Math.floor(rand() * 9);
       const h = landAt(x, z);
       if (h > 0 && get(x, h + 1, z) === AIR) set(x, h + 1, z, STONE);
     }
@@ -329,10 +399,7 @@ export function createWorld(seed = 7) {
   const mastGround = landAt(mastX, mastZ);
   if (mastGround > 0) {
     const base = mastGround + 1;
-    for (let y = 0; y < 12; y++) set(mastX, base + y, mastZ, WOOD);
-    for (let dx = -4; dx <= 4; dx++) set(mastX + dx, base + 9, mastZ, WOOD);
-    set(mastX, base + 12, mastZ, LANTERN);
-    props.sail = { x: mastX + 0.5, y: base + 9.5, z: mastZ + 0.5, w: 8, h: 6.2 };
+    shrine(mastX, mastZ, false);
     addShadow(mastX + 0.5, mastZ + 0.5, base, 5, 0.4);
     for (let i = 0; i < 10; i++) {
       const a = rand() * TAU;
@@ -341,7 +408,7 @@ export function createWorld(seed = 7) {
       const z = Math.round(mastZ + Math.sin(a) * r);
       const h = landAt(x, z);
       if (h < 0 || get(x, h, z) !== GRASS) continue;
-      if (Math.abs(x - mastX) < 2 && Math.abs(z - mastZ) < 2) continue;
+      if (Math.abs(x - mastX) < 5 && Math.abs(z - mastZ) < 5) continue;
       props.trees.push({
         x: x + 0.5,
         y: h + 1,
@@ -356,6 +423,117 @@ export function createWorld(seed = 7) {
   if (groveFlag >= 0) props.flags.push({ x: mastX + 5.5, y: groveFlag + 1, z: mastZ + 4.5 });
   lampPost(mastX - 5, mastZ + 4);
   lampPost(mastX + 6, mastZ - 3);
+
+  // ---- landmarks of the outer isles: one per isle, all in the shrine style ----
+  function footing(cx, cz, rx, rz) {
+    let top = -1;
+    for (let dx = -rx; dx <= rx; dx++) for (let dz = -rz; dz <= rz; dz++) top = Math.max(top, landAt(cx + dx, cz + dz));
+    if (top < 0) return -1;
+    const base = top + 1;
+    for (let dx = -rx; dx <= rx; dx++) {
+      for (let dz = -rz; dz <= rz; dz++) {
+        const h = landAt(cx + dx, cz + dz);
+        for (let y = Math.max(1, h + 1); y <= base; y++) set(cx + dx, y, cz + dz, STONE);
+      }
+    }
+    return base;
+  }
+
+  function cottage(cx, cz) {
+    const base = footing(cx, cz, 3, 3);
+    if (base < 0) return;
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        const edge = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+        for (let dy = 1; dy <= 3; dy++) {
+          if (!edge) { set(cx + dx, base + dy, cz + dz, AIR); continue; }
+          const door = dz === 2 && dx === 0 && dy < 3;
+          const win = dy === 2 && (dx === 0 || dz === 0) && !door;
+          set(cx + dx, base + dy, cz + dz, door ? AIR : win ? GLASS : WOOD);
+        }
+      }
+    }
+    for (let k = 0; k <= 3; k++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        for (let dz = -3 + k; dz <= 3 - k; dz++) {
+          if (k > 0 && dz > -3 + k && dz < 3 - k && Math.abs(dx) < 3) continue;
+          set(cx + dx, base + 4 + k, cz + dz, WOOD);
+        }
+      }
+    }
+    set(cx, base + 2, cz, LANTERN);
+    props.flags.push({ x: cx + 3.5, y: base + 8, z: cz + 0.5 });
+    addShadow(cx + 0.5, cz + 0.5, base, 4.5, 0.35);
+  }
+
+  function lighthouse(cx, cz) {
+    const base = footing(cx, cz, 2, 2);
+    if (base < 0) return;
+    for (let dy = 1; dy <= 11; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          set(cx + dx, base + dy, cz + dz, Math.floor((dy - 1) / 2) % 2 ? SAND : WINDMILL);
+        }
+      }
+    }
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) set(cx + dx, base + 12, cz + dz, STONE);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set(cx + dx, base + 13, cz + dz, GLASS);
+    set(cx, base + 13, cz, LANTERN);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set(cx + dx, base + 14, cz + dz, WOOD);
+    props.flags.push({ x: cx + 0.5, y: base + 15, z: cz + 0.5 });
+    addShadow(cx + 0.5, cz + 0.5, base, 4, 0.4);
+  }
+
+  function millTower(cx, cz) {
+    const base = footing(cx, cz, 2, 2);
+    if (base < 0) return;
+    for (let dy = 1; dy <= 7; dy++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set(cx + dx, base + dy, cz + dz, WINDMILL);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set(cx + dx, base + 8, cz + dz, WOOD);
+    set(cx, base + 9, cz, WOOD);
+    props.mills.push({ x: cx, y: base + 8, z: cz });
+    props.flags.push({ x: cx + 0.5, y: base + 10, z: cz + 0.5 });
+    addShadow(cx + 0.5, cz + 0.5, base, 4, 0.4);
+  }
+
+  function greatTemple(cx, cz) {
+    const base = footing(cx, cz, 6, 6);
+    if (base < 0) return;
+    for (let dx = -5; dx <= 5; dx++) for (let dz = -5; dz <= 5; dz++) set(cx + dx, base + 1, cz + dz, STONE);
+    for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) for (let y = base + 2; y <= base + 14; y++) set(cx + dx, y, cz + dz, AIR);
+    for (let px = -4; px <= 4; px += 4) {
+      for (let pz = -4; pz <= 4; pz += 4) {
+        if (px === 0 && pz === 0) continue;
+        for (let y = 2; y <= 8; y++) set(cx + px, base + y, cz + pz, SAND);
+        props.flags.push({ x: cx + px + 0.5, y: base + 9, z: cz + pz + 0.5 });
+      }
+    }
+    for (let d = -5; d <= 5; d++) {
+      for (const e of [-5, 5]) {
+        set(cx + d, base + 9, cz + e, SAND);
+        set(cx + e, base + 9, cz + d, SAND);
+      }
+    }
+    for (let k = 0; k < 4; k++) {
+      const r = 4 - k;
+      for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) set(cx + dx, base + 10 + k, cz + dz, GLASS);
+    }
+    set(cx, base + 14, cz, LANTERN);
+    for (let y = 2; y <= 4; y++) set(cx, base + y, cz, WOOD);
+    set(cx, base + 5, cz, LANTERN);
+    addShadow(cx + 0.5, cz + 0.5, base, 9, 0.45);
+  }
+
+  for (let i = 3; i < ISLES.length; i++) {
+    const isle = ISLES[i];
+    const ox = isle.cx;
+    const oz = isle.cz;
+    if (isle.mark === 'lighthouse') lighthouse(ox + 6, oz - 3);
+    else if (isle.mark === 'mills') { millTower(ox - 6, oz + 2); millTower(ox + 5, oz - 6); cottage(ox + 2, oz + 8); }
+    else if (isle.mark === 'village') { cottage(ox - 5, oz - 4); cottage(ox + 5, oz - 3); cottage(ox - 3, oz + 6); cottage(ox + 6, oz + 6); shrine(ox, oz, false); }
+    else if (isle.mark === 'ruin') shrine(ox, oz, true);
+    else if (isle.mark === 'shrine') shrine(ox + Math.round(isle.r * 0.7), oz, false);
+    else if (isle.mark === 'temple') greatTemple(ox, oz);
+  }
 
   // Two small trees on the home isle, so the cay is not only hut and grass.
   for (const [tx, tz] of [[16, 38], [40, 24]]) {
