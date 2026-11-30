@@ -395,7 +395,8 @@ function erodeBlock(block) {
   run.placed.delete(block.key);
   farms.markDirty();
   markBlock(block.x, block.z);
-  render.burst(block.x + 0.5, block.y + 0.5, block.z + 0.5, BLOCK[block.id]?.color ?? 0xffffff, 16, 3.4);
+  // A short trail carried downwind, not a symmetric puff: the gale takes the block with it.
+  render.debris(block.x + 0.5, block.y + 0.5, block.z + 0.5, BLOCK[block.id]?.color ?? 0xffffff, 16);
   audio.breakBlock();
   hud.callout(`${BLOCK[block.id]?.name ?? 'Block'} torn away by the wind`, 'bad', 2200);
 }
@@ -510,6 +511,9 @@ function update(dt) {
   });
 
   const ex = updateHearts(dt, activeEvent);
+  // Loose blocks flash before erosion takes them; the edge runs red while hearts drain.
+  render.setRisk(activeEvent.storm ? erosion.riskList : []);
+  $('vignette').classList.toggle('on', !stage?.heartPin && activeEvent.storm && !ex.sheltered);
   if (mode !== 'play') return;
 
   discoverIsle();

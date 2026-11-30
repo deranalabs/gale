@@ -26,6 +26,15 @@
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .hidden { display: none !important; }
 
+  /* A red edge while a storm is taking hearts: visible even in a still. */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0;
+    transition: opacity 0.3s ease;
+    box-shadow: inset 0 0 90px 26px rgba(255, 48, 64, 0.55), inset 0 0 240px 60px rgba(160, 12, 28, 0.35);
+  }
+  #vignette.on { opacity: 1; animation: vignette-pulse 1.1s ease-in-out infinite; }
+  @keyframes vignette-pulse { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+
   /* ---------------- HUD ---------------- */
   #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; }
   .panel {
@@ -280,6 +289,7 @@
 </head>
 <body>
 <canvas id="game" aria-label="GALE: a voxel archipelago where the wind decides what is worth building"></canvas>
+<div id="vignette"></div>
 
 <div id="hud" class="hidden">
   <div id="topbar">
