@@ -1,7 +1,8 @@
 // GALE bootstrap: builds the fixed world, wires every system together and runs the four states
 // (title, play, upgrade between cycles, run over). All the rules live in their own modules; this
 // file only decides who is asked when.
-import { createWorld, HOTBAR, BLOCK, AIR, WATER, STONE, WINDMILL, WINDBREAK } from './world.js';
+import { createWorld, HOTBAR, BLOCK, AIR, WATER, STONE, WINDMILL, WINDBREAK, LANTERN } from './world.js';
+import { createQuests, STORY } from './quests.js';
 import { createRender } from './render.js';
 import { createWind } from './wind.js';
 import { createEvents, EVENTS, CYCLE_ORDER } from './events.js';
@@ -56,6 +57,7 @@ const audio = createAudio();
 const farms = createFarms();
 const glide = createGlide();
 const contracts = createContracts(seed);
+const quests = createQuests();
 const upgrades = createUpgrades(seed);
 const hearts = createHearts(HEART_MAX);
 
@@ -138,6 +140,7 @@ function breakBlock(hit) {
     run.counters.hutIntact = false;
   }
   if (id === STONE) run.counters.stoneMined += 1;
+  if (id === STONE) questDeed('slate');
   markBlock(hit.x, hit.z);
   render.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, BLOCK[id]?.color ?? 0x999999, 10, 2.0);
   audio.breakBlock();
@@ -167,6 +170,7 @@ function placeBlock(place) {
     hud.callout('BREAKWEAVE · covers its 5x5 square', 'good', 2600);
   }
   audio.placeBlock();
+  questDeed(id === WINDMILL ? 'mill' : id === WINDBREAK ? 'weave' : id === LANTERN ? 'lamp' : 'block');
 }
 
 const player = createPlayer({
@@ -202,6 +206,10 @@ function resetRun() {
   run.storms = 0;
   run.windsSeen = new Set();
   run.boons = 0;
+  quests.reset();
+  chapterShown = -1;
+  const intro = quests.meet(0);
+  if (!staged) setTimeout(() => tellQuest(intro), 3800);
   run.isles = 1;
   run.seedsBanked = 0;
   run.seedsAtCycleStart = 0;
@@ -361,6 +369,7 @@ function onEventChange(change) {
   if (run.lastStorm && !e.storm) {
     run.storms += 1;
     run.counters.stormsCycle += 1;
+    questDeed('storm');
   }
   run.lastStorm = !!e.storm;
   wind.setEventWind(e);
@@ -384,6 +393,7 @@ function forceEvent(id, seconds = 900) {
 function onCatch(seed) {
   run.seedsBanked += 1;
   run.counters.seedsCycle += 1;
+  questDeed('seed');
   if (seed.golden) run.counters.goldenCycle += 1;
   const m = multipliers({ charge: farms.charge, isles: run.isles, event: events.current });
   const base = (seed.golden ? 5 : 1) * (1 + mods.seedBonus);
@@ -405,6 +415,42 @@ function erodeBlock(block) {
   render.debris(block.x + 0.5, block.y + 0.5, block.z + 0.5, BLOCK[block.id]?.color ?? 0xffffff, 16);
   audio.breakBlock();
   hud.callout(`${BLOCK[block.id]?.name ?? 'Block'} torn away by the wind`, 'bad', 2200);
+}
+
+// ---- story: keepers, deeds and Bell Shards ----------------------------------------------
+
+let chapterShown = -1;
+function tellQuest(ev) {
+  if (!ev || mode !== 'play') return;
+  hud.say(ev.keeper, ev.line, ev.kind);
+  if (ev.kind !== 'done') return;
+  const gain = score.add(ev.finale ? 2500 : 300 * Math.max(1, quests.shards()));
+  if (ev.shard) hud.callout(`BELL SHARD ${quests.shards()}/7 · ${ev.keeper.name} <span class="n">+${gain}</span>`, 'good', 4200);
+  else hud.callout(`QUEST DONE · ${ev.keeper.name} <span class="n">+${gain}</span>`, 'good', 3600);
+  audio.catchSeed(true);
+}
+
+function questDeed(deed) {
+  for (const ev of quests.note(deed)) tellQuest(ev);
+  tellQuest(quests.checkWarden());
+}
+
+// Stand beside a keeper to take their quest; the chapter card follows the tale.
+function questTick() {
+  for (const f of world.props?.folk ?? []) {
+    if (!f.keeper) continue;
+    if (Math.hypot(player.x - f.x, player.z - f.z) < 3.5 && Math.abs(player.y - f.y) < 3) {
+      tellQuest(quests.meet(f.isle));
+      tellQuest(quests.checkWarden());
+    }
+  }
+  const ch = quests.chapter();
+  if (ch !== chapterShown) {
+    chapterShown = ch;
+    if (!staged) hud.chapter(STORY.chapters[ch]);
+  }
+  render.setQuestMarks(quests.marks());
+  hud.setQuest(quests.tracker());
 }
 
 function discoverIsle() {
@@ -504,6 +550,7 @@ function update(dt) {
     run.counters.glideDist += Math.hypot(player.moved.x, player.moved.z);
     if (!wasGliding) {
       audio.glide();
+      questDeed('glide');
       hud.callout('GLIDING · the tailwind has you', 'good', 1800);
     }
   }
@@ -531,6 +578,7 @@ function update(dt) {
   if (mode !== 'play') return;
 
   discoverIsle();
+  questTick();
 
   for (const ev of contracts.update(contractCtx())) {
     if (ev.type === 'met') {

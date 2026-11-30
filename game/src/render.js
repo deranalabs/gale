@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { WORLD_X, WORLD_Y, WORLD_Z, SEA_LEVEL, BLOCK, WATER } from './world.js';
 import { PALETTE, UI, DERIVED, linear, mix, rgb } from './palette.js';
+import { KEEPERS } from './quests.js';
 
 const CHUNK = 16;
 const CHUNKS_X = Math.ceil(WORLD_X / CHUNK);
@@ -869,6 +870,29 @@ export function createRender(canvas) {
     return { body: voxelGroup(body), head: voxelGroup(head), arm: voxelGroup(armR), scarf: voxelGroup(scarf) };
   })();
 
+  // Keepers wear their own hair colour and carry a gold ! above the head while their quest is open.
+  const keeperHeads = new Map();
+  function keeperHead(isle) {
+    const hair = PALETTE[KEEPERS[isle]?.hair] ?? PALETTE.driftwood;
+    if (keeperHeads.has(hair)) return keeperHeads.get(hair);
+    const cells = [];
+    for (let x = -2; x < 2; x++) {
+      for (let y = 0; y < 4; y++) {
+        for (let z = -2; z < 2; z++) {
+          let c = PALETTE.sand;
+          if (y === 3 || z === -2 || (y === 2 && (x === -2 || x === 1))) c = hair;
+          if (z === 1 && y === 1 && (x === -1 || x === 0)) c = PALETTE.stormZenith;
+          cells.push([x, y, z, c]);
+        }
+      }
+    }
+    const m = voxelGroup(cells);
+    keeperHeads.set(hair, m);
+    return m;
+  }
+  const questMark = voxelGroup([[0, 0, 0, PALETTE.lamp], [0, 2, 0, PALETTE.lamp], [0, 3, 0, PALETTE.lamp], [0, 4, 0, PALETTE.lamp], [0, 5, 0, PALETTE.lamp]]);
+  questMark.geometry.translate(-0.5, 0, -0.5);
+
   function buildFolk(list) {
     for (const f of folk) folkGroup.remove(f.g);
     folk.length = 0;
@@ -877,7 +901,7 @@ export function createRender(canvas) {
       g.position.set(p.x, p.y, p.z);
       g.scale.setScalar(0.14);
       const body = folkModel.body.clone();
-      const head = folkModel.head.clone();
+      const head = (p.keeper ? keeperHead(p.isle) : folkModel.head).clone();
       head.position.y = 9;
       const arm = folkModel.arm.clone();
       arm.position.set(2, 8.8, 0);
@@ -885,8 +909,14 @@ export function createRender(canvas) {
       scarf.position.set(0, 8.5, -1);
       scarf.rotation.order = 'YXZ';
       g.add(body, head, arm, scarf);
+      let mark = null;
+      if (p.keeper) {
+        mark = questMark.clone();
+        mark.scale.setScalar(1.6);
+        g.add(mark);
+      }
       folkGroup.add(g);
-      folk.push({ g, body, head, arm, scarf, x: p.x, z: p.z, ph: p.ph, yaw: p.ph, home: p.ph, wave: 0 });
+      folk.push({ g, body, head, arm, scarf, mark, isle: p.isle, x: p.x, z: p.z, ph: p.ph, yaw: p.ph, home: p.ph, wave: 0 });
     }
   }
 
@@ -909,6 +939,10 @@ export function createRender(canvas) {
       f.scarf.position.y = 8.5 + breath;
       f.scarf.rotation.y = windAngle + Math.PI - f.yaw;
       f.scarf.rotation.x = -0.3 + Math.sin(t * 7 + f.ph) * 0.14;
+      if (f.mark) {
+        f.mark.position.y = 15 + Math.sin(t * 2.2 + f.ph) * 0.8;
+        f.mark.rotation.y = t * 1.8 - f.yaw;
+      }
     }
   }
 
@@ -1799,6 +1833,10 @@ export function createRender(canvas) {
     },
 
     setHintOutline() {},
+
+    setQuestMarks(marks) {
+      for (const f of folk) if (f.mark) f.mark.visible = !!marks[f.isle];
+    },
 
     setHand(def) {
       hand.visible = !!def;

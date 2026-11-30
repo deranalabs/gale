@@ -555,7 +555,7 @@ export function createWorld(seed = 7) {
       const top = get(x, h, z);
       if (top !== GRASS && top !== SAND) continue;
       if (x >= PAD_X0 - 1 && x <= PAD_X1 + 1 && z >= PAD_Z0 - 1 && z <= PAD_Z1 + 1) continue;
-      props.folk.push({ x: x + 0.5, y: h + 1, z: z + 0.5, ph: k * 1.7 + i });
+      props.folk.push({ x: x + 0.5, y: h + 1, z: z + 0.5, ph: k * 1.7 + i, isle: i, keeper: placed === 0 });
       if (flies && placed === 0) props.kites.push({ x: x + 0.5, y: h + 2.3, z: z + 0.5, ph: i * 1.3 });
       placed += 1;
     }

@@ -2,6 +2,7 @@
 // strength bar, the event banner, contracts, hotbar, live callouts and toasts.
 import { BLOCK } from './world.js';
 import { TILES, tileHash, tilePixel, tileFor } from './render.js';
+import { PALETTE } from './palette.js';
 
 // Hotbar icon: a small isometric cube of the block, its three faces drawn from the block atlas.
 const iconCache = new Map();
@@ -212,6 +213,66 @@ export function createHud(doc) {
     cctx.fill();
     cctx.restore();
     setText(document.getElementById('chart-count'), `${world.islands.filter((i) => i.discovered).length}/${world.islands.length}`);
+  };
+
+  // Keeper dialogue: a portrait drawn from the keeper's colours, name and role, the line typed out.
+  const talk = document.getElementById('talk');
+  const face = document.getElementById('talk-face');
+  let talkTimer = 0;
+  let typeTimer = 0;
+  const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
+  h.say = function say(keeper, line, kind) {
+    if (!talk || !keeper) return;
+    const f = face.getContext('2d');
+    const px = (x, y, w, hh, hex) => { f.fillStyle = css(hex); f.fillRect(x * 6, y * 6, w * 6, hh * 6); };
+    px(0, 0, 8, 8, PALETTE.stormZenith);
+    px(1, 1, 6, 6, PALETTE.sand);
+    px(1, 1, 6, 2, PALETTE[keeper.hair] ?? PALETTE.driftwood);
+    px(1, 3, 1, 2, PALETTE[keeper.hair] ?? PALETTE.driftwood);
+    px(6, 3, 1, 2, PALETTE[keeper.hair] ?? PALETTE.driftwood);
+    px(2, 4, 1, 1, PALETTE.stormZenith);
+    px(5, 4, 1, 1, PALETTE.stormZenith);
+    px(0, 7, 8, 1, PALETTE.sailRed);
+    setText(document.getElementById('talk-who'), keeper.name);
+    setText(document.getElementById('talk-role'), kind === 'done' ? 'deed done' : keeper.role);
+    const out = document.getElementById('talk-line');
+    let n = 0;
+    clearInterval(typeTimer);
+    typeTimer = setInterval(() => {
+      n += 2;
+      out.textContent = `“${line.slice(0, n)}${n >= line.length ? '”' : ''}`;
+      if (n >= line.length) clearInterval(typeTimer);
+    }, 24);
+    talk.classList.add('on');
+    clearTimeout(talkTimer);
+    talkTimer = setTimeout(() => talk.classList.remove('on'), 6500);
+  };
+
+  // Quest tracker: the tale, Bell Shards found, and the deed the nearest open quest wants.
+  const quest = document.getElementById('quest');
+  h.setQuest = function setQuest(t) {
+    if (!quest) return;
+    const key = `${t.shards}|${t.who}|${t.goal}|${t.have}|${t.open}`;
+    if (cache.quest === key) return;
+    cache.quest = key;
+    const count = t.need ? ` <b>${t.have}/${t.need}</b>` : '';
+    const more = t.open > 1 ? `<div class="q-more">+${t.open - 1} more open</div>` : '';
+    quest.innerHTML =
+      `<div class="q-head">${t.title}<span>BELL SHARDS <b>${t.shards}/7</b></span></div>` +
+      (t.who ? `<div class="q-who">${t.who}</div>` : '') +
+      `<div class="q-goal">${t.goal}${count}</div>${more}`;
+  };
+
+  // Chapter card: letterbox bars and a title, like a film's chapter break.
+  const chapter = document.getElementById('chapter');
+  let chapterTimer = 0;
+  h.chapter = function showChapter(ch) {
+    if (!chapter || !ch) return;
+    setText(document.getElementById('ch-name'), ch.name);
+    setText(document.getElementById('ch-line'), ch.line);
+    chapter.classList.add('on');
+    clearTimeout(chapterTimer);
+    chapterTimer = setTimeout(() => chapter.classList.remove('on'), 3600);
   };
 
   // Compass: up is north (-Z); the needle points where the wind blows toward.

@@ -133,6 +133,27 @@
   #chart canvas { display: block; border-radius: 6px; }
   .chart-title { font-size: 10px; letter-spacing: 0.18em; color: var(--dim); margin: 0 2px 5px; }
   .chart-title b { color: var(--text); font-size: 13px; letter-spacing: 0.04em; margin-left: 4px; }
+  #quest { position: absolute; left: 16px; bottom: 104px; width: 290px; padding: 9px 12px 10px; }
+  .q-head { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.18em; color: var(--dim); }
+  .q-head b { color: var(--text); letter-spacing: 0.04em; }
+  .q-who { margin-top: 6px; font-size: 13px; font-weight: 800; color: #ffb02e; }
+  .q-goal { margin-top: 2px; font-size: 14px; color: var(--text); }
+  .q-goal b { color: #6ff0dc; margin-left: 4px; }
+  .q-more { margin-top: 3px; font-size: 11px; color: var(--dim); }
+  #talk { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); width: 560px; display: flex; gap: 12px; align-items: center; padding: 10px 14px; opacity: 0; transition: opacity 0.3s; }
+  #talk.on { opacity: 1; }
+  #talk canvas { flex: none; border-radius: 4px; image-rendering: pixelated; }
+  .talk-name b { color: #ffb02e; font-size: 14px; margin-right: 8px; }
+  .talk-name span { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+  #talk-line { margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--text); }
+  #chapter { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; z-index: 40; }
+  #chapter.on { opacity: 1; }
+  #chapter .bar { position: absolute; left: 0; right: 0; height: 11vh; background: rgba(8, 12, 26, 0.94); }
+  #chapter .bar.top { top: 0; }
+  #chapter .bar.bot { bottom: 0; }
+  .ch-card { position: absolute; left: 0; right: 0; top: 36%; text-align: center; text-shadow: 0 2px 18px rgba(8, 12, 26, 0.9); }
+  #ch-name { font-size: 30px; font-weight: 800; letter-spacing: 0.26em; color: #fbe7b5; }
+  #ch-line { margin-top: 10px; font-size: 16px; letter-spacing: 0.04em; color: #f2fffb; }
   #hotbar {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
     display: flex; gap: 6px; padding: 6px;
@@ -337,6 +358,9 @@
   <div id="hint"><b>WASD</b> walk &nbsp; <b>click</b> break &nbsp; <b>right-click</b> place &nbsp; <b>scroll/1-6</b> pick &nbsp; <b>space</b> jump &nbsp; <b>esc</b> release</div>
   <div id="brand"><span class="word">GALE</span><span class="tag">wind owns the world</span></div>
   <div id="hotbar" class="panel"></div>
+  <div id="quest" class="panel"></div>
+  <div id="talk" class="panel"><canvas id="talk-face" width="48" height="48"></canvas><div class="talk-body"><div class="talk-name"><b id="talk-who"></b><span id="talk-role"></span></div><div id="talk-line"></div></div></div>
+  <div id="chapter"><div class="bar top"></div><div class="bar bot"></div><div class="ch-card"><div id="ch-name"></div><div id="ch-line"></div></div></div>
   <div id="chart" class="panel"><div class="chart-title">SEA CHART <b id="chart-count">1/9</b></div><canvas id="chart-map" width="176" height="176"></canvas></div>
 </div>
 
