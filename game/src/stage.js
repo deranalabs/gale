@@ -160,9 +160,13 @@ export function createStage(game) {
     blowingEast();
     game.hud.clearCallouts();
 
-    // Two identical 3x3 driftwood huts side by side on the open pad.
-    miniHut(27, 39, b, null);
-    miniHut(34, 39, b, RIGHT_SKIP);
+    // Two identical 3x3 driftwood huts side by side, four blocks of open ground between them:
+    // the left at x 27-29, the right at x 34-36, the gap x 30-33 left clear.
+    const HUT_A_X = 27;
+    const HUT_B_X = 34;
+    const HUT_Z = 39;
+    miniHut(HUT_A_X, HUT_Z, b, null);
+    miniHut(HUT_B_X, HUT_Z, b, RIGHT_SKIP);
 
     // A breakweave wall on the exposed hut's windward side: five blocks of cover, and the
     // windward hut behind it is untouched while its twin comes apart.
@@ -173,15 +177,17 @@ export function createStage(game) {
     // Chunks of the exposed hut still in the air, downwind: these are what erosion picks off.
     for (const [x, dy, z] of RIGHT_FLOAT) place(WOOD, x, b + dy, z);
 
+    // In front of both huts and high enough to look down into the four-block gap, so the two
+    // roofs, the wall and the open ground between them all fit with margin.
     game.camera.fov = 58;
     game.camera.updateProjectionMatrix();
-    s.cam = { pos: [32.5, b + 7, 53], target: [32.5, b + 2.4, 40] };
+    s.cam = { pos: [32.5, b + 12, 58], target: [32.5, b + 1, 40] };
 
     const left = label('SHELTERED', 'good');
     const right = label('EXPOSED', 'bad');
     s.labels = [
-      { el: left, x: 28.5, y: b + 5.4, z: 40.5 },
-      { el: right, x: 35.5, y: b + 5.4, z: 40.5 },
+      { el: left, x: HUT_A_X + 1.5, y: b + 5.4, z: HUT_Z + 1.5 },
+      { el: right, x: HUT_B_X + 1.5, y: b + 5.4, z: HUT_Z + 1.5 },
     ];
 
     game.hud.callout('BREAKWEAVE HOLDING · hut whole', 'good', 600000);
