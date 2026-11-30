@@ -96,12 +96,12 @@ export function createStage(game) {
     // Seeds banked through the game's own catch path, so the HUD carries a real score.
     for (let i = 0; i < 12; i++) game.catchSeed(i === 0);
 
-    // 22 blocks out from the hut, nine above the pad, looking down at about 14 degrees with a
-    // 60 degree lens: the hut and both mills sit left of centre, the two other isles on the
-    // horizon to their right, and the nearest placed block is fifteen blocks away.
+    // Backed off the pad and lifted a little: the hut, both rotors and the wall sit fully in
+    // frame with margin, the rotor no longer clips the lower-left corner, Lantern Isle stays on
+    // the right, and the nearest placed block is well past eight blocks from the lens.
     game.camera.fov = 60;
     game.camera.updateProjectionMatrix();
-    s.cam = { pos: [14.5, b + 9, 46.5], target: [43.5, b + 1.6, 48] };
+    s.cam = { pos: [8, b + 11, 51], target: [38, b - 1.5, 46] };
 
     s.body = (dt) => {
       s.paneTimer += dt;
