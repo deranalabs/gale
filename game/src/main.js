@@ -199,6 +199,7 @@ function resetRun() {
   run.cycle = 1;
   run.storms = 0;
   run.windsSeen = new Set();
+  run.boons = 0;
   run.isles = 1;
   run.seedsBanked = 0;
   run.seedsAtCycleStart = 0;
@@ -415,6 +416,14 @@ function discoverIsle() {
   const gain = score.add(140 * run.isles * events.severity());
   hud.callout(`NEW ISLE · ${isle.name} <span class="n">+${gain}</span>`, 'good', 3600);
   hud.toast(`${isle.name} · ${isle.lore}`, 3200);
+  // Every outer landmark grants a boon: a permanent edge for the rest of the run.
+  const boon = isle.boon;
+  if (boon) {
+    mods[boon.key] = (mods[boon.key] ?? 0) + boon.add;
+    if (boon.key === 'extraHearts') hearts.addMax(1);
+    run.boons = (run.boons ?? 0) + 1;
+    hud.callout(`BOON · ${boon.name} <span class="n">${boon.text}</span>`, 'good', 4200);
+  }
   audio.catchSeed(true);
 }
 
@@ -573,7 +582,7 @@ function update(dt) {
       multNote: multNote(m),
     });
     hud.setEvent(activeEvent, stage?.clockText ?? events.clockText(), events.cycle, threat);
-    hud.setProgress({ isles: run.isles, islesTotal: world.islands.length, winds: run.windsSeen.size, windsTotal: Object.keys(EVENTS).length, storms: run.storms, best: Math.max(score.best, score.total) });
+    hud.setProgress({ isles: run.isles, islesTotal: world.islands.length, winds: run.windsSeen.size, windsTotal: Object.keys(EVENTS).length, storms: run.storms, best: Math.max(score.best, score.total), boons: run.boons ?? 0 });
     hud.setWind(wind);
     hud.setHearts(hearts.count(), hearts.max);
     hud.setContracts(contracts.view());

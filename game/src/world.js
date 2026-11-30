@@ -40,14 +40,14 @@ export const BLOCK = Object.fromEntries(BLOCKS.map((b) => [b.id, b]));
 
 export const ISLES = [
   { name: 'Driftwood Cay', cx: 28, cz: 31, r: 18, top: 23, hill: 4, lore: 'home cay, where the last mill still turns' },
-  { name: 'Kestrel Reach', cx: 71, cz: 30, r: 15, top: 25, hill: 5, lore: 'the Fallen Temple, its east wall taken by the gales' },
-  { name: 'Lantern Isle', cx: 51, cz: 75, r: 14, top: 22, hill: 3, lore: 'the Tailwind Shrine, where gliders jump' },
-  { name: 'Gull Shoals', cx: 122, cz: 40, r: 17, top: 19, hill: 2, biome: 'dunes', mark: 'lighthouse', lore: "the dune lighthouse still burns for lost gliders" },
-  { name: 'Ember Highlands', cx: 172, cz: 64, r: 26, top: 31, hill: 7, biome: 'peaks', mark: 'mills', lore: "two mills on the high slate, still grinding" },
-  { name: "Weaver's Cay", cx: 104, cz: 112, r: 19, top: 22, hill: 3, mark: 'village', lore: "the weavers' village, whose breakweave holds the wind" },
-  { name: 'Stormbreak Spire', cx: 178, cz: 138, r: 15, top: 34, hill: 8, biome: 'peaks', mark: 'ruin', lore: "a broken shrine on the highest cliff in the sea" },
-  { name: 'Kite Atoll', cx: 60, cz: 150, r: 21, top: 17, hill: 1, biome: 'atoll', mark: 'shrine', lore: "a ring of sand around a quiet lagoon" },
-  { name: 'Sunward Reach', cx: 140, cz: 186, r: 24, top: 26, hill: 4, mark: 'temple', lore: "the Great Wind Temple, where the wind-folk last stood" },
+  { name: 'Kestrel Reach', cx: 71, cz: 30, r: 15, top: 25, hill: 5, lore: 'the Fallen Temple, its east wall taken by the gales', boon: { key: 'erosionResist', add: 0.15, name: 'Temple Stones', text: 'loose blocks resist erosion +15%' } },
+  { name: 'Lantern Isle', cx: 51, cz: 75, r: 14, top: 22, hill: 3, lore: 'the Tailwind Shrine, where gliders jump', boon: { key: 'glidePower', add: 0.2, name: 'Shrine Wind', text: 'glide lift and push +20%' } },
+  { name: 'Gull Shoals', cx: 122, cz: 40, r: 17, top: 19, hill: 2, biome: 'dunes', mark: 'lighthouse', lore: "the dune lighthouse still burns for lost gliders", boon: { key: 'magnet', add: 1, name: 'Lighthouse Beam', text: 'seeds drift to you from further away' } },
+  { name: 'Ember Highlands', cx: 172, cz: 64, r: 26, top: 31, hill: 7, biome: 'peaks', mark: 'mills', lore: "two mills on the high slate, still grinding", boon: { key: 'chargeRate', add: 0.2, name: 'Millers\' Craft', text: 'windmills charge 20% faster' } },
+  { name: "Weaver's Cay", cx: 104, cz: 112, r: 19, top: 22, hill: 3, mark: 'village', lore: "the weavers' village, whose breakweave holds the wind", boon: { key: 'drainResist', add: 0.15, name: 'Woven Cloaks', text: 'storms drain hearts 15% slower' } },
+  { name: 'Stormbreak Spire', cx: 178, cz: 138, r: 15, top: 34, hill: 8, biome: 'peaks', mark: 'ruin', lore: "a broken shrine on the highest cliff in the sea", boon: { key: 'extraHearts', add: 1, name: 'Cliff Heart', text: '+1 maximum heart' } },
+  { name: 'Kite Atoll', cx: 60, cz: 150, r: 21, top: 17, hill: 1, biome: 'atoll', mark: 'shrine', lore: "a ring of sand around a quiet lagoon", boon: { key: 'moveSpeed', add: 0.1, name: 'Lagoon Legs', text: 'walk and swim 10% faster' } },
+  { name: 'Sunward Reach', cx: 140, cz: 186, r: 24, top: 26, hill: 4, mark: 'temple', lore: "the Great Wind Temple, where the wind-folk last stood", boon: { key: 'seedBonus', add: 0.25, name: 'Temple Blessing', text: 'every seed is worth 25% more' } },
 ];
 // Bare rock islets between the isles: sea texture, never counted as isles.
 export const ROCKS = [
@@ -180,6 +180,7 @@ export function createWorld(seed = 7) {
     r: isle.r,
     top: isle.top,
     lore: isle.lore,
+    boon: isle.boon ?? null,
     discovered: false,
   }));
 

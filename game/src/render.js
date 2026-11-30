@@ -73,13 +73,80 @@ function bilinear(a, b, c, d, u, v) {
 }
 
 
-// Pixel detail atlas: one 16x16 greyscale tile per block look, multiplied over the baked vertex colour.
+// Pixel detail atlas: one 16x16 tile per block look, multiplied over the baked vertex colour.
+// Every tile is bevelled (lit top-left rim, shaded bottom-right rim) so blocks read as chunky
+// crafted pieces, and carries its own material: split cobble, long grained boards, cut ripples.
 const TILE = 16;
-const TILES = ['plain', 'grassTop', 'grassSide', 'planks', 'stone', 'sand', 'weave', 'glass', 'mill'];
+const TILES = ['plain', 'grassTop', 'grassSide', 'planks', 'stone', 'sand', 'weave', 'glass', 'mill', 'lamp'];
 function tileHash(x, y, k) {
   let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+// Five fixed seeds per tile split a face into rock cells; returns [cell id, distance to its border].
+function cellOf(x, y, k) {
+  let best = 1e9;
+  let next = 1e9;
+  let id = 0;
+  for (let i = 0; i < 5; i++) {
+    const sx = tileHash(i, 1, k) * 16;
+    const sy = tileHash(i, 2, k) * 16;
+    let dx = Math.abs(x + 0.5 - sx);
+    let dy = Math.abs(y + 0.5 - sy);
+    dx = Math.min(dx, 16 - dx);
+    dy = Math.min(dy, 16 - dy);
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < best) { next = best; best = d; id = i; } else if (d < next) next = d;
+  }
+  return [id, next - best];
+}
+function tilePixel(kind, x, y, r) {
+  // rim: 1 on the lit top-left edge, -1 on the shaded bottom-right edge (y counts up from the bottom)
+  const rim = x === 0 || y === 15 ? 1 : x === 15 || y === 0 ? -1 : 0;
+  let v = 0.86 + r * 0.06;
+  let tint = [1, 1, 1];
+  if (kind === 'grassTop') {
+    v = r < 0.14 ? 0.7 : r > 0.86 ? 1 : 0.82 + r * 0.1;
+    if (r > 0.86) tint = [1.06, 1.04, 0.72];
+    else if (r < 0.14) tint = [0.92, 1, 1.05];
+  } else if (kind === 'grassSide') {
+    const fringe = 11 - Math.floor(tileHash(x, 0, 7) * 4);
+    if (y >= fringe) v = r < 0.25 ? 0.78 : 0.9 + r * 0.08;
+    else { v = 0.62 + r * 0.14 - (y === fringe - 1 ? 0.1 : 0); tint = [1.12, 0.78, 0.52]; }
+    if (r < 0.06 && y < fringe - 2) v = 0.88;
+  } else if (kind === 'planks') {
+    const board = y >> 2;
+    const joint = (board * 7 + 3) % 16;
+    const grain = Math.sin((x + board * 5) * 0.9 + tileHash(board, 3, 9) * 6) * 0.05;
+    v = y % 4 === 0 ? 0.6 : board % 2 === 0 && x === joint ? 0.72 : 0.84 + grain + r * 0.05 + (y % 4 === 3 ? 0.06 : 0);
+    tint = [1.04, 1, 0.94];
+  } else if (kind === 'stone') {
+    const [id, gap] = cellOf(x, y, 31);
+    v = gap < 1.1 ? 0.56 : 0.78 + tileHash(id, 4, 31) * 0.16 + r * 0.05 + (gap < 2.2 ? 0.05 : 0);
+    tint = id % 2 ? [1, 1, 1.04] : [1.03, 1, 0.97];
+  } else if (kind === 'sand') {
+    const wave = Math.sin((x * 0.7 + y * 1.3) + tileHash(0, y >> 3, 5) * 2);
+    v = (wave > 0.75 ? 0.8 : 0.92) + r * 0.06 - (r < 0.06 ? 0.12 : 0);
+    tint = [1.03, 1, 0.94];
+  } else if (kind === 'weave') {
+    const over = ((x >> 2) + (y >> 2)) % 2 === 0;
+    const t = over ? y % 4 : x % 4;
+    v = [0.62, 0.86, 0.96, 0.8][t] + r * 0.04;
+  } else if (kind === 'glass') {
+    const frame = x <= 1 || y <= 1 || x >= 14 || y >= 14;
+    v = frame ? (x === 0 || y === 15 ? 1 : 0.7) : (x - y === 3 || x - y === 5 || x - y === -8 ? 1 : 0.88);
+  } else if (kind === 'mill') {
+    const frame = x <= 1 || y <= 1 || x >= 14 || y >= 14;
+    const rivet = (x === 3 || x === 12) && (y === 3 || y === 12);
+    v = rivet ? 0.66 : frame ? 0.8 : x === 7 || x === 8 ? 0.84 : 0.94 + r * 0.04;
+  } else if (kind === 'lamp') {
+    const iron = x <= 1 || y <= 1 || x >= 14 || y >= 14 || x === 7 || x === 8 || y === 7 || y === 8;
+    v = iron ? 0.34 : 0.92 + r * 0.08;
+    tint = iron ? [0.9, 0.8, 0.8] : [1, 1, 0.9];
+  }
+  if (rim === 1) v = Math.min(1, v + 0.12);
+  if (rim === -1) v *= 0.72;
+  return tint.map((t) => Math.max(0, Math.min(1, v * t)));
 }
 function makeAtlas() {
   const c = document.createElement('canvas');
@@ -88,24 +155,14 @@ function makeAtlas() {
   const g = c.getContext('2d');
   const img = g.createImageData(c.width, c.height);
   for (let t = 0; t < TILES.length; t++) {
-    const kind = TILES[t];
     for (let y = 0; y < TILE; y++) {
       for (let x = 0; x < TILE; x++) {
-        const r = tileHash(x, y, t + 1);
-        let v = 1;
-        if (kind === 'plain') v = 0.9 + r * 0.1;
-        else if (kind === 'grassTop') v = r < 0.18 ? 0.8 : r > 0.9 ? 1 : 0.92 + r * 0.06;
-        else if (kind === 'grassSide') v = y >= 12 ? (r < 0.25 ? 0.82 : 0.95) : (y === 11 && r < 0.5 ? 0.86 : 0.78 + r * 0.1);
-        else if (kind === 'planks') v = y % 4 === 3 ? 0.74 : ((x + (y >> 2) * 7) % 16 === 0 ? 0.8 : (r < 0.16 ? 0.86 : 0.94 + r * 0.05));
-        else if (kind === 'stone') v = r < 0.12 ? 0.72 : r < 0.4 ? 0.86 : 0.95;
-        else if (kind === 'sand') v = r < 0.1 ? 0.84 : r > 0.92 ? 1 : 0.94;
-        else if (kind === 'weave') v = ((x >> 2) + (y >> 2)) % 2 === 0 ? (y % 4 === 0 ? 0.76 : 0.95) : (x % 4 === 0 ? 0.76 : 0.88);
-        else if (kind === 'glass') v = x === 0 || y === 0 || x === 15 || y === 15 ? 0.78 : (x - y === 3 || x - y === 5 ? 1 : 0.93);
-        else if (kind === 'mill') v = x === 0 || y === 0 || x === 15 || y === 15 ? 0.8 : (x === 7 || x === 8 ? 0.88 : 0.97);
-        v = 1 - (1 - v) * 1.9;
+        const px = tilePixel(TILES[t], x, y, tileHash(x, y, t + 1));
         // canvas rows run top-down; flip so v=1 (top of a side face) is the grass fringe
         const o = ((TILE - 1 - y) * c.width + t * TILE + x) * 4;
-        img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(v * 255);
+        img.data[o] = Math.round(px[0] * 255);
+        img.data[o + 1] = Math.round(px[1] * 255);
+        img.data[o + 2] = Math.round(px[2] * 255);
         img.data[o + 3] = 255;
       }
     }
@@ -128,6 +185,7 @@ function tileFor(def, face) {
     case 'Breakweave': return 6;
     case 'Skyglass': return 7;
     case 'Windmill': return 8;
+    case 'Ember lamp': return 9;
     default: return 0;
   }
 }
@@ -995,7 +1053,7 @@ export function createRender(canvas) {
                   const grain = def.glow ? 1 : 1 + (hash3(x + u * 5, y + v * 3, z, 11) - 0.5) * 0.09;
                   const shade = tint * edge * grain * shadow * aoF;
                   base.push(x + p[0], y + p[1], z + p[2]);
-                  if (!isWater) uvs.push((tileFor(def, face) + (def.glow ? 0.5 : u)) / TILES.length, def.glow ? 0.5 : v);
+                  if (!isWater) uvs.push((tileFor(def, face) + u) / TILES.length, v);
                   if (isWater) {
                     cols.push(waterCol[0], waterCol[1], waterCol[2]);
                   } else {

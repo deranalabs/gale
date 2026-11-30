@@ -92,6 +92,7 @@ export function createHud(doc) {
     setText(document.getElementById('pg-winds'), `${p.winds}/${p.windsTotal}`);
     setText(document.getElementById('pg-storms'), String(p.storms));
     setText(document.getElementById('pg-best'), String(p.best));
+    setText(document.getElementById('pg-boons'), `${p.boons}/8`);
   };
 
   h.setWind = function setWind(wind) {
