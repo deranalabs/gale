@@ -310,16 +310,19 @@
   #progress { display: flex; gap: 12px; justify-content: center; margin-top: 4px; font-size: 11px; letter-spacing: 0.12em; color: var(--dim); white-space: nowrap; }
   #progress b { font-size: 18px; font-weight: 900; color: var(--text); letter-spacing: 0.02em; margin-right: 3px; }
   #toast { top: 34%; }
-  body[data-shot="cover"] :is(#stats, #forecast, #contracts, #chart, #toast, #hint, #talk, #progress, #callouts, #crosshair, #chapter, #quest),
-  body[data-shot="quest"] :is(#stats, #progress, #forecast, #contracts, #toast, #hint, #callouts, #crosshair, #chapter) { display: none !important; }
+  body[data-shot="cover"] :is(#chart, #quest, #toast, #hint, #talk, #crosshair, #chapter),
+  body[data-shot="quest"] :is(#toast, #hint, #callouts, #crosshair, #chapter) { display: none !important; }
   body[data-shot="cover"] .world-label { font-size: 22px; padding: 8px 16px; border-width: 2px; }
-  body[data-shot="cover"] .world-label.headline { left: 50%; top: 96px; font-size: 40px; letter-spacing: 0.08em; color: #fbe7b5; border-color: #ff8a5c; padding: 10px 24px; }
   body[data-shot] #brand :not(:first-child) { display: none; }
   body[data-shot="quest"] #quest { bottom: 112px; }
-  body[data-shot="cover"] .world-label.headline { top: 74px; font-size: 36px; }
-  body[data-shot="cover"] #banner { position: fixed; left: 14px; bottom: 112px; transform: scale(0.82); transform-origin: left bottom; }
-  body[data-shot="quest"] #banner { position: fixed; left: 14px; top: 14px; transform: scale(0.72); transform-origin: left top; }
-  body[data-shot="cover"] #hearts { left: 22px; top: 490px; }
-  body[data-shot="quest"] #hearts { left: 22px; top: 174px; }
   body[data-shot="quest"] #talk { opacity: 1 !important; bottom: 112px; left: 690px; width: 736px !important; width: 760px; }
   body[data-shot="quest"] #talk-line { font-size: 22px; }
+  body:is([data-shot="cover"], [data-shot="quest"]) #topbar .panel { zoom: 0.84; }
+  body:is([data-shot="cover"], [data-shot="quest"]) #hearts { top: 124px; }
+  body:is([data-shot="cover"], [data-shot="quest"]) #contracts { top: 152px; zoom: 0.9; right: 13px; }
+  body[data-shot="cover"] #callouts { top: 156px; }
+  body[data-shot="cover"] .world-label.headline { left: 50%; top: 690px; font-size: 30px; letter-spacing: 0.08em; color: #fbe7b5; border-color: #ff8a5c; padding: 8px 20px; }
+  .big-stat .v { white-space: nowrap; font-size: 28px; }
+  body[data-shot="cover"] #callouts { left: 50%; top: 232px; transform: translateX(-50%); width: max-content; align-items: center; zoom: 1.4; }
+  body[data-shot="cover"] #callouts > * { max-width: none; white-space: nowrap; }
+  body[data-shot="cover"] .world-label:not(.headline) { font-size: 30px; padding: 10px 20px; }

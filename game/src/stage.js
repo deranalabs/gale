@@ -332,7 +332,7 @@ export function createStage(game) {
     const b = game.world.hut.y;
     game.camera.fov = 56;
     game.camera.updateProjectionMatrix();
-    s.cam = { pos: [32.5, b + 10.5, 59], target: [32.5, b + 3.4, 40] };
+    s.cam = { pos: [32.5, b + 11.5, 60], target: [32.5, b + 4.6, 40] };
     s.sky = { sky: 0x2f4f78, horizon: 0xf6c070, fogColor: 0xf3c27a, fogNear: 90, fogFar: 300 };
     label('THE NORTH WIND TAKES WHAT YOU BUILD', 'headline');
   }
@@ -354,7 +354,7 @@ export function createStage(game) {
     game.player.onGround = false;
     game.camera.fov = 62;
     game.camera.updateProjectionMatrix();
-    s.cam = { pos: [k.x + dx * 11 - dz * 4.5, k.y + 4.4, k.z + dz * 11 + dx * 4.5], target: [k.x - dx * 3, k.y + 2.6, k.z - dz * 3] };
+    s.cam = { pos: [k.x + dx * 17 - dz * 6, k.y + 7.4, k.z + dz * 17 + dx * 6], target: [k.x - dx * 3, k.y + 5.8, k.z - dz * 3] };
     game.camera.fov = 68;
     game.camera.updateProjectionMatrix();
     s.sky = { sky: 0x3b7fb0, horizon: 0xf6d08a, fogColor: 0xf3d29a, fogNear: 90, fogFar: 300 };
@@ -371,7 +371,8 @@ export function createStage(game) {
   };
 
   s.tick = function tick(dt) {
-    s.elapsed += dt;
+    // The results run is a script of timed steps: keep it moving on slow headless frames.
+    s.elapsed += s.name === 'over' ? Math.max(dt, 1.4) : dt;
     if (s.body) s.body(dt);
     for (const step of s.steps) {
       if (!step.done && s.elapsed >= step.at) {
