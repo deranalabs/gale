@@ -536,6 +536,31 @@ export function createWorld(seed = 7) {
     else if (isle.mark === 'temple') greatTemple(ox, oz);
   }
 
+  // Wind-folk: the islanders who stayed. Two on the home cay, three in the weavers' village, one on
+  // every other isle, each on open turf or sand; four of them fly a kite on the wind.
+  props.folk = [];
+  props.kites = [];
+  for (let i = 0; i < ISLES.length; i++) {
+    const isle = ISLES[i];
+    const count = i === 0 ? 2 : isle.mark === 'village' ? 3 : 1;
+    const flies = i === 0 || i === 2 || isle.mark === 'village' || isle.biome === 'atoll';
+    let placed = 0;
+    for (let k = 0; k < 32 && placed < count; k++) {
+      const a = k * 2.4 + i;
+      const r = isle.r * (0.36 + (k % 3) * 0.08);
+      const x = Math.round(isle.cx + Math.cos(a) * r);
+      const z = Math.round(isle.cz + Math.sin(a) * r);
+      const h = landAt(x, z);
+      if (h < 0) continue;
+      const top = get(x, h, z);
+      if (top !== GRASS && top !== SAND) continue;
+      if (x >= PAD_X0 - 1 && x <= PAD_X1 + 1 && z >= PAD_Z0 - 1 && z <= PAD_Z1 + 1) continue;
+      props.folk.push({ x: x + 0.5, y: h + 1, z: z + 0.5, ph: k * 1.7 + i });
+      if (flies && placed === 0) props.kites.push({ x: x + 0.5, y: h + 2.3, z: z + 0.5, ph: i * 1.3 });
+      placed += 1;
+    }
+  }
+
   // Two small trees on the home isle, so the cay is not only hut and grass.
   for (const [tx, tz] of [[16, 38], [40, 24]]) {
     const h = landAt(tx, tz);

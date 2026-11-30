@@ -231,6 +231,21 @@ export function createRender(canvas) {
   hand.scale.setScalar(0.2);
   hand.visible = false;
   camera.add(hand);
+  // The arm behind it: a sailcloth-red sleeve with a cream cuff and a bare hand at the block.
+  const armCells = [];
+  for (let z = -8; z < 0; z++) {
+    for (let x = 0; x < 2; x++) {
+      for (let y = 0; y < 2; y++) armCells.push([x, y, z, z < -6 ? PALETTE.sand : z === -6 ? PALETTE.millCream : PALETTE.sailRed]);
+    }
+  }
+  const arm = voxelGroup(armCells);
+  arm.geometry.translate(-1, -1, 4);
+  arm.material.depthTest = false;
+  arm.material.fog = false;
+  arm.renderOrder = 9;
+  arm.scale.setScalar(0.06);
+  arm.visible = false;
+  camera.add(arm);
   const HAND_FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const HAND_SHADE = [0.8, 0.62, 1, 0.5, 0.9, 0.7];
   let handId = -1;
@@ -263,6 +278,8 @@ export function createRender(canvas) {
     const s = Math.sin(handSwing * Math.PI);
     hand.position.set(0.42 - s * 0.16 + Math.sin(handBob) * 0.016, -0.44 - s * 0.08 + Math.abs(Math.cos(handBob)) * 0.02, -1 - s * 0.08);
     hand.rotation.set(0.22 - s * 0.95, -0.68 + s * 0.55, 0.05 + s * 0.25);
+    arm.position.set(hand.position.x + 0.03, hand.position.y - 0.16, hand.position.z + 0.22);
+    arm.rotation.set(0.2 - s * 0.6, 0.12 + s * 0.4, 0);
   }
   const waterTime = { value: 0 };
   const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
@@ -817,6 +834,150 @@ export function createRender(canvas) {
   const leafMat = new THREE.MeshBasicMaterial({ color: DERIVED.leaf, fog: true });
   const leafMat2 = new THREE.MeshBasicMaterial({ color: DERIVED.leafDark, fog: true });
 
+  // ---- wind-folk: the islanders who stayed ----
+  // Blocky figures in mill-cream tunics and sailcloth cloaks. They breathe, turn to watch you, wave
+  // when you come close, and their long red scarves always stream downwind.
+  const folkGroup = new THREE.Group();
+  scene.add(folkGroup);
+  const folk = [];
+  const folkModel = (() => {
+    const C = PALETTE;
+    const body = [];
+    for (let x = -2; x < 2; x++) {
+      for (let z = -1; z < 1; z++) {
+        for (let y = 0; y < 4; y++) body.push([x, y, z, y === 0 ? C.driftwood : C.slate]);
+        for (let y = 4; y < 9; y++) body.push([x, y, z, y === 4 ? C.driftwood : C.millCream]);
+      }
+      for (let y = 3; y < 9; y++) body.push([x, y, -2, C.sailRed]);
+    }
+    for (let y = 4; y < 9; y++) body.push([-3, y, 0, y === 4 ? C.sand : C.sailRed]);
+    const head = [];
+    for (let x = -2; x < 2; x++) {
+      for (let y = 0; y < 4; y++) {
+        for (let z = -2; z < 2; z++) {
+          let c = C.sand;
+          if (y === 3 || z === -2) c = C.driftwood;
+          if (z === 1 && y === 1 && (x === -1 || x === 0)) c = C.stormZenith;
+          head.push([x, y, z, c]);
+        }
+      }
+    }
+    const armR = [];
+    for (let y = -5; y < 0; y++) armR.push([0, y, 0, y === -5 ? C.sand : C.sailRed]);
+    const scarf = [];
+    for (let z = -7; z < 0; z++) scarf.push([-1, 0, z, C.sailRed], [0, 0, z, z === -7 ? C.lamp : C.sailRed]);
+    return { body: voxelGroup(body), head: voxelGroup(head), arm: voxelGroup(armR), scarf: voxelGroup(scarf) };
+  })();
+
+  function buildFolk(list) {
+    for (const f of folk) folkGroup.remove(f.g);
+    folk.length = 0;
+    for (const p of list ?? []) {
+      const g = new THREE.Group();
+      g.position.set(p.x, p.y, p.z);
+      g.scale.setScalar(0.14);
+      const body = folkModel.body.clone();
+      const head = folkModel.head.clone();
+      head.position.y = 9;
+      const arm = folkModel.arm.clone();
+      arm.position.set(2, 8.8, 0);
+      const scarf = folkModel.scarf.clone();
+      scarf.position.set(0, 8.5, -1);
+      scarf.rotation.order = 'YXZ';
+      g.add(body, head, arm, scarf);
+      folkGroup.add(g);
+      folk.push({ g, body, head, arm, scarf, x: p.x, z: p.z, ph: p.ph, yaw: p.ph, home: p.ph, wave: 0 });
+    }
+  }
+
+  function folkTick(t, p) {
+    for (const f of folk) {
+      const dx = p ? p.x - f.x : 0;
+      const dz = p ? p.z - f.z : 0;
+      const d = Math.hypot(dx, dz);
+      const want = d < 16 ? Math.atan2(dx, dz) : f.home + Math.sin(t * 0.2 + f.ph) * 0.6;
+      const turn = Math.atan2(Math.sin(want - f.yaw), Math.cos(want - f.yaw));
+      f.yaw += turn * 0.06;
+      f.g.rotation.y = f.yaw;
+      const breath = Math.sin(t * 1.6 + f.ph) * 0.15;
+      f.body.position.y = breath;
+      f.head.position.y = 9 + breath;
+      f.head.rotation.x = Math.sin(t * 0.7 + f.ph) * 0.08;
+      f.wave += ((d < 9 ? 1 : 0) - f.wave) * 0.08;
+      f.arm.position.y = 8.8 + breath;
+      f.arm.rotation.z = f.wave * (2.5 + Math.sin(t * 9 + f.ph) * 0.35);
+      f.scarf.position.y = 8.5 + breath;
+      f.scarf.rotation.y = windAngle + Math.PI - f.yaw;
+      f.scarf.rotation.x = -0.3 + Math.sin(t * 7 + f.ph) * 0.14;
+    }
+  }
+
+  // ---- kites: red and cream diamonds the wind-folk fly, always downwind of the hand that holds them
+  const kiteGeo = new THREE.BufferGeometry();
+  {
+    const c = [0, 0, 0];
+    const top = [0, 1, 0];
+    const right = [0.7, 0.15, 0];
+    const bottom = [0, -1.2, 0];
+    const left = [-0.7, 0.15, 0];
+    const red = linear(PALETTE.sailRed);
+    const cream = linear(PALETTE.millCream);
+    const tris = [[c, top, right, red], [c, right, bottom, cream], [c, bottom, left, red], [c, left, top, cream]];
+    const pos = [];
+    const col = [];
+    for (const [a, b, d, k] of tris) {
+      pos.push(...a, ...b, ...d);
+      col.push(...k, ...k, ...k);
+    }
+    kiteGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    kiteGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+  const kiteMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+  const stringMat = new THREE.LineBasicMaterial({ color: PALETTE.foam, transparent: true, opacity: 0.55, fog: true });
+  const kites = [];
+  const kiteTip = new THREE.Vector3();
+
+  function buildKites(list) {
+    for (const k of kites) folkGroup.remove(k.kite, k.line, k.tail);
+    kites.length = 0;
+    for (const p of list ?? []) {
+      const kite = new THREE.Mesh(kiteGeo, kiteMat);
+      kite.scale.setScalar(1.3);
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), stringMat);
+      const tail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 5 }, () => new THREE.Vector3())), stringMat);
+      line.frustumCulled = false;
+      tail.frustumCulled = false;
+      folkGroup.add(kite, line, tail);
+      kites.push({ kite, line, tail, x: p.x, y: p.y, z: p.z, ph: p.ph });
+    }
+  }
+
+  function kiteTick(t) {
+    const dx = Math.sin(windAngle);
+    const dz = Math.cos(windAngle);
+    for (const k of kites) {
+      const sway = Math.sin(t * 0.8 + k.ph) * 1.4;
+      const kx = k.x + dx * 9 + dz * sway;
+      const ky = k.y + 9 + Math.cos(t * 1.1 + k.ph) * 0.7;
+      const kz = k.z + dz * 9 - dx * sway;
+      k.kite.position.set(kx, ky, kz);
+      k.kite.lookAt(k.x, k.y, k.z);
+      k.kite.rotateZ(Math.sin(t * 1.3 + k.ph) * 0.25);
+      const lp = k.line.geometry.attributes.position;
+      lp.setXYZ(0, k.x, k.y, k.z);
+      lp.setXYZ(1, kx, ky, kz);
+      lp.needsUpdate = true;
+      k.kite.updateMatrixWorld();
+      k.kite.localToWorld(kiteTip.set(0, -1.2, 0));
+      const tp = k.tail.geometry.attributes.position;
+      for (let i = 0; i < 5; i++) {
+        const w = Math.sin(t * 5 + i + k.ph) * 0.25 * i;
+        tp.setXYZ(i, kiteTip.x + dx * i * 0.6 + dz * w, kiteTip.y - i * 0.35, kiteTip.z + dz * i * 0.6 - dx * w);
+      }
+      tp.needsUpdate = true;
+    }
+  }
+
   function buildFlags(list) {
     for (const f of flags) {
       flagGroup.remove(f.root);
@@ -1168,6 +1329,8 @@ export function createRender(canvas) {
       buildSail(w.props?.sail);
       buildRocks(w.props?.rocks);
       buildCrates(w.props?.crates);
+      buildFolk(w.props?.folk);
+      buildKites(w.props?.kites);
       grassList = (w.props?.grass ?? []).slice(0, 320);
       grassMesh.count = grassList.length;
       for (let i = 0; i < grassList.length; i++) {
@@ -1452,6 +1615,8 @@ export function createRender(canvas) {
     update(dt, playerPos) {
       elapsed += dt;
       lifeTick(elapsed);
+      folkTick(elapsed, playerPos);
+      kiteTick(elapsed);
       waterTime.value = elapsed;
       skyDome.position.copy(camera.position);
 
@@ -1637,6 +1802,7 @@ export function createRender(canvas) {
 
     setHand(def) {
       hand.visible = !!def;
+      arm.visible = !!def;
       if (def && def.id !== handId) {
         handId = def.id;
         dressHand(def);
