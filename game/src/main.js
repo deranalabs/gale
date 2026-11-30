@@ -665,8 +665,8 @@ function titleTick(dt) {
     c.fov = 55;
     c.updateProjectionMatrix();
   }
-  c.position.set(40, 74, 236);
-  c.lookAt(150, 6, 128);
+  c.position.set(58, 140, 216);
+  c.lookAt(112, 0, 112);
 }
 
 let last = performance.now();

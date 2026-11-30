@@ -325,9 +325,46 @@ export function createStage(game) {
     ];
   }
 
+  // ---- cover: the twist as the hero frame, with the rule written across it --------
+
+  function beginHero() {
+    beginTwist();
+    const b = game.world.hut.y;
+    game.camera.fov = 56;
+    game.camera.updateProjectionMatrix();
+    s.cam = { pos: [32.5, b + 10.5, 59], target: [32.5, b + 3.4, 40] };
+    s.sky = { sky: 0x2f4f78, horizon: 0xf6c070, fogColor: 0xf3c27a, fogNear: 90, fogFar: 300 };
+    label('THE NORTH WIND TAKES WHAT YOU BUILD', 'headline');
+  }
+
+  // ---- quest: the Temple Warden in front of the Great Wind Temple ---------------
+
+  function beginQuest() {
+    s.heartPin = true;
+    s.clockText = '0:48';
+    s.forecastSeconds = [90, 170];
+    const w = game.world;
+    const isle = w.islands[8];
+    const k = w.props.folk.find((f) => f.isle === 8 && f.keeper);
+    const len = Math.hypot(k.x - isle.cx, k.z - isle.cz) || 1;
+    const dx = (k.x - isle.cx) / len;
+    const dz = (k.z - isle.cz) / len;
+    game.forceEvent('zephyr', 900);
+    game.player.teleport(k.x + dx * 2.4 - dz * 1.2, k.y + 0.1, k.z + dz * 2.4 + dx * 1.2);
+    game.player.onGround = false;
+    game.camera.fov = 62;
+    game.camera.updateProjectionMatrix();
+    s.cam = { pos: [k.x + dx * 11 - dz * 4.5, k.y + 4.4, k.z + dz * 11 + dx * 4.5], target: [k.x - dx * 3, k.y + 2.6, k.z - dz * 3] };
+    game.camera.fov = 68;
+    game.camera.updateProjectionMatrix();
+    s.sky = { sky: 0x3b7fb0, horizon: 0xf6d08a, fogColor: 0xf3d29a, fogNear: 90, fogFar: 300 };
+  }
+
   s.begin = function begin() {
     game.startRun();
-    if (s.name === 'cover') beginCover();
+    document.body.dataset.shot = s.name;
+    if (s.name === 'cover') beginHero();
+    else if (s.name === 'quest') beginQuest();
     else if (s.name === 'build') beginBuild();
     else if (s.name === 'twist') beginTwist();
     else if (s.name === 'over') beginOver();

@@ -229,7 +229,7 @@ export function createRender(canvas) {
   handMat.color.setScalar(1.18);
   const hand = new THREE.Mesh(handGeo, handMat);
   hand.renderOrder = 10;
-  hand.scale.setScalar(0.2);
+  hand.scale.setScalar(0.16);
   hand.visible = false;
   camera.add(hand);
   // The arm behind it: a sailcloth-red sleeve with a cream cuff and a bare hand at the block.
@@ -277,9 +277,9 @@ export function createRender(canvas) {
     handBob += Math.min(moved, 0.3) * 9;
     handSwing = Math.max(0, handSwing - dt * 3.6);
     const s = Math.sin(handSwing * Math.PI);
-    hand.position.set(0.42 - s * 0.16 + Math.sin(handBob) * 0.016, -0.44 - s * 0.08 + Math.abs(Math.cos(handBob)) * 0.02, -1 - s * 0.08);
+    hand.position.set(0.42 - s * 0.16 + Math.sin(handBob) * 0.016, -0.37 - s * 0.08 + Math.abs(Math.cos(handBob)) * 0.02, -1 - s * 0.08);
     hand.rotation.set(0.22 - s * 0.95, -0.68 + s * 0.55, 0.05 + s * 0.25);
-    arm.position.set(hand.position.x + 0.03, hand.position.y - 0.16, hand.position.z + 0.22);
+    arm.position.set(hand.position.x + 0.03, hand.position.y - 0.13, hand.position.z + 0.22);
     arm.rotation.set(0.2 - s * 0.6, 0.12 + s * 0.4, 0);
   }
   const waterTime = { value: 0 };

@@ -5,7 +5,7 @@
 # GALE
 
 A first-person voxel archipelago where the wind owns the world. You start on Driftwood Cay
-beside a small driftwood hut, with three islands in sight across the water, and nothing you
+beside a small driftwood hut, with nine islands across the water, and nothing you
 build stays up by itself: every block you place is a bet on which way the next wind blows.
 
 ## The wind decides what is worth building
@@ -31,6 +31,24 @@ Each full tour of the six winds is a cycle. Cycles close with a pick-one-of-thre
 open with three fresh contracts; each cycle's storms hit harder. Contracts are checked live,
 save one: "End the cycle with the starter hut whole" is paid only when the cycle closes with
 the hut still standing, and fails the moment a hut block breaks.
+
+## The Silent Bell
+
+The wind-folk once bound the Great Gale with the Gale Bell at the Great Wind Temple. The Bell
+broke into seven shards, the gale took the isles, and the islanders scattered. You start on
+Driftwood Cay beside Old Maren, keeper of the last mill.
+
+- **Nine keepers, nine deeds.** The first wind-folk on every isle is its keeper, marked with a
+  gold ! while their quest is open. Stand beside them to take it: raise a mill, mine slate for
+  a fallen wall, ride a TAILWIND glide, light the dune lighthouse, weave breakweave, outlast a
+  storm, catch lane seeds.
+- **Seven Bell Shards.** Every keeper's deed returns a shard and a score bonus; the tracker above
+  the GALE word counts them, and each chapter of the tale opens with its own card.
+- **Ring the Bell.** Bring all seven to the Temple Warden at Sunward Reach and the Bell rings.
+- **Every isle grants a boon.** Reaching an outer isle hands its landmark's boon to the rest of
+  the run, and the sea chart shows what is found and what is left.
+- **A living sea.** Wind-folk watch you and wave, their kites and scarves stream downwind, gulls
+  and sailboats cross the water, and the Tidewyrm rolls in the southern sea.
 
 ## Run it
 
