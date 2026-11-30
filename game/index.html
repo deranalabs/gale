@@ -129,6 +129,10 @@
     text-shadow: 0 1px 3px rgba(4,10,16,0.9), 0 2px 10px rgba(0,0,0,0.7);
   }
 
+  #chart { position: absolute; right: 16px; bottom: 16px; padding: 7px 8px 8px; }
+  #chart canvas { display: block; border-radius: 6px; }
+  .chart-title { font-size: 10px; letter-spacing: 0.18em; color: var(--dim); margin: 0 2px 5px; }
+  .chart-title b { color: var(--text); font-size: 13px; letter-spacing: 0.04em; margin-left: 4px; }
   #hotbar {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
     display: flex; gap: 6px; padding: 6px;
@@ -139,7 +143,7 @@
     align-items: center; justify-content: center; gap: 2px; position: relative;
   }
   .slot.sel { border-color: #ffffff; background: rgba(255,255,255,0.18); box-shadow: 0 0 0 2px rgba(127,227,212,0.55); }
-  .slot .swatch { width: 26px; height: 22px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.25); }
+  .slot .swatch { width: 30px; height: 30px; background-color: transparent !important; image-rendering: pixelated; }
   .slot .nm { font-size: 9.5px; letter-spacing: 0.04em; text-transform: uppercase; color: #e6f1f6; }
   .slot .key { position: absolute; top: 2px; left: 4px; font-size: 9px; color: var(--dim); }
 
@@ -333,6 +337,7 @@
   <div id="hint"><b>WASD</b> walk &nbsp; <b>click</b> break &nbsp; <b>right-click</b> place &nbsp; <b>scroll/1-6</b> pick &nbsp; <b>space</b> jump &nbsp; <b>esc</b> release</div>
   <div id="brand"><span class="word">GALE</span><span class="tag">wind owns the world</span></div>
   <div id="hotbar" class="panel"></div>
+  <div id="chart" class="panel"><div class="chart-title">SEA CHART <b id="chart-count">1/9</b></div><canvas id="chart-map" width="176" height="176"></canvas></div>
 </div>
 
 <div id="lock-hint" class="hidden"><div>CLICK TO LOOK AROUND</div></div>

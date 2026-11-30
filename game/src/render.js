@@ -77,8 +77,8 @@ function bilinear(a, b, c, d, u, v) {
 // Every tile is bevelled (lit top-left rim, shaded bottom-right rim) so blocks read as chunky
 // crafted pieces, and carries its own material: split cobble, long grained boards, cut ripples.
 const TILE = 16;
-const TILES = ['plain', 'grassTop', 'grassSide', 'planks', 'stone', 'sand', 'weave', 'glass', 'mill', 'lamp'];
-function tileHash(x, y, k) {
+export const TILES = ['plain', 'grassTop', 'grassSide', 'planks', 'stone', 'sand', 'weave', 'glass', 'mill', 'lamp'];
+export function tileHash(x, y, k) {
   let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
@@ -100,7 +100,7 @@ function cellOf(x, y, k) {
   }
   return [id, next - best];
 }
-function tilePixel(kind, x, y, r) {
+export function tilePixel(kind, x, y, r) {
   // rim: 1 on the lit top-left edge, -1 on the shaded bottom-right edge (y counts up from the bottom)
   const rim = x === 0 || y === 15 ? 1 : x === 15 || y === 0 ? -1 : 0;
   let v = 0.86 + r * 0.06;
@@ -174,7 +174,7 @@ function makeAtlas() {
   tex.generateMipmaps = false;
   return tex;
 }
-function tileFor(def, face) {
+export function tileFor(def, face) {
   const up = face.n[1] === 1;
   const down = face.n[1] === -1;
   switch (def.name) {
@@ -218,6 +218,52 @@ export function createRender(canvas) {
 
   const opaqueMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, map: makeAtlas() });
   opaqueMat.color.setScalar(1.18);
+
+  // Held block: the selected hotbar block in the lower right of the view, textured from the same
+  // atlas, bobbing while you walk and swinging when you break or place.
+  scene.add(camera);
+  const handGeo = new THREE.BoxGeometry(1, 1, 1);
+  const handUV = handGeo.attributes.uv.array.slice();
+  const handMat = new THREE.MeshBasicMaterial({ vertexColors: true, map: opaqueMat.map, depthTest: false, fog: false });
+  handMat.color.setScalar(1.18);
+  const hand = new THREE.Mesh(handGeo, handMat);
+  hand.renderOrder = 10;
+  hand.scale.setScalar(0.2);
+  hand.visible = false;
+  camera.add(hand);
+  const HAND_FACES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const HAND_SHADE = [0.8, 0.62, 1, 0.5, 0.9, 0.7];
+  let handId = -1;
+  let handSwing = 0;
+  let handBob = 0;
+  let handLast = null;
+  function dressHand(def) {
+    const uv = handGeo.attributes.uv;
+    const base = linear(def.color);
+    const col = [];
+    for (let f = 0; f < 6; f++) {
+      const tile = tileFor(def, { n: HAND_FACES[f] });
+      const shade = def.glow ? 1.25 : HAND_SHADE[f];
+      for (let k = 0; k < 4; k++) {
+        const i = f * 4 + k;
+        uv.setXY(i, (tile + handUV[i * 2]) / TILES.length, handUV[i * 2 + 1]);
+        col.push(base[0] * shade, base[1] * shade, base[2] * shade);
+      }
+    }
+    uv.needsUpdate = true;
+    handGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  }
+  function handTick(dt) {
+    if (!hand.visible) return;
+    const p = camera.position;
+    const moved = handLast ? Math.hypot(p.x - handLast.x, p.z - handLast.z) : 0;
+    handLast = { x: p.x, z: p.z };
+    handBob += Math.min(moved, 0.3) * 9;
+    handSwing = Math.max(0, handSwing - dt * 3.6);
+    const s = Math.sin(handSwing * Math.PI);
+    hand.position.set(0.42 - s * 0.16 + Math.sin(handBob) * 0.016, -0.44 - s * 0.08 + Math.abs(Math.cos(handBob)) * 0.02, -1 - s * 0.08);
+    hand.rotation.set(0.22 - s * 0.95, -0.68 + s * 0.55, 0.05 + s * 0.25);
+  }
   const waterTime = { value: 0 };
   const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   waterMat.onBeforeCompile = (shader) => {
@@ -1562,6 +1608,7 @@ export function createRender(canvas) {
       }
 
       laneUniforms.uTime.value = elapsed;
+      handTick(dt);
       if (playerPos) lastPlayer = { x: playerPos.x, z: playerPos.z };
 
       // rotors
@@ -1587,5 +1634,17 @@ export function createRender(canvas) {
     },
 
     setHintOutline() {},
+
+    setHand(def) {
+      hand.visible = !!def;
+      if (def && def.id !== handId) {
+        handId = def.id;
+        dressHand(def);
+      }
+    },
+
+    swingHand() {
+      handSwing = 1;
+    },
   };
 }

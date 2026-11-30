@@ -127,6 +127,7 @@ function markBlock(x, z) {
 // ---- player hooks -------------------------------------------------------------
 
 function breakBlock(hit) {
+  if (mode === 'play') render.swingHand();
   if (mode !== 'play' || !hit) return;
   const id = world.get(hit.x, hit.y, hit.z);
   if (id === AIR || id === WATER) return;
@@ -157,6 +158,7 @@ function placeBlock(place) {
   farms.markDirty();
   markBlock(x, z);
   render.burst(x + 0.5, y + 0.5, z + 0.5, BLOCK[id]?.color ?? 0xffffff, 6, 1.4);
+  render.swingHand();
   run.counters.placedCycle += 1;
   if (id === WINDMILL) {
     run.counters.millsCycle += 1;
@@ -584,6 +586,7 @@ function update(dt) {
     hud.setEvent(activeEvent, stage?.clockText ?? events.clockText(), events.cycle, threat);
     hud.setProgress({ isles: run.isles, islesTotal: world.islands.length, winds: run.windsSeen.size, windsTotal: Object.keys(EVENTS).length, storms: run.storms, best: Math.max(score.best, score.total), boons: run.boons ?? 0 });
     hud.setWind(wind);
+    hud.drawChart(world, player, wind.angle);
     hud.setHearts(hearts.count(), hearts.max);
     hud.setContracts(contracts.view());
     hud.setHotbar(HOTBAR, player.selected);
@@ -635,6 +638,7 @@ function frame(now) {
   }
 
   render.flushDirty(2);
+  render.setHand(mode === 'play' ? BLOCK[HOTBAR[player.selected]] : null);
   render.update(dt, player);
   // After the player has moved and the camera synced, a staged scene takes the camera over.
   if (stage) stage.tick(dt);

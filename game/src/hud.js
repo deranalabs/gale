@@ -1,6 +1,44 @@
 // The on-screen readouts: hearts, score / seeds / charge / multiplier, the wind vane and its
 // strength bar, the event banner, contracts, hotbar, live callouts and toasts.
 import { BLOCK } from './world.js';
+import { TILES, tileHash, tilePixel, tileFor } from './render.js';
+
+// Hotbar icon: a small isometric cube of the block, its three faces drawn from the block atlas.
+const iconCache = new Map();
+function blockIcon(def) {
+  if (iconCache.has(def.id)) return iconCache.get(def.id);
+  const c = document.createElement('canvas');
+  c.width = c.height = 30;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const rgb = [(def.color >> 16) & 255, (def.color >> 8) & 255, def.color & 255];
+  const faces = [
+    [[0, 1, 0], def.glow ? 1.15 : 1.08, [12, -6.5, 12, 6.5, 3, 8.5]],
+    [[-1, 0, 0], def.glow ? 1 : 0.8, [12, 6.5, 0, 13, 3, 8.5]],
+    [[0, 0, 1], def.glow ? 0.92 : 0.62, [12, -6.5, 0, 13, 15, 15]],
+  ];
+  for (const [n, shade, m] of faces) {
+    const t = tileFor(def, { n });
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 16;
+    const tg = tile.getContext('2d');
+    const img = tg.createImageData(16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const px = tilePixel(TILES[t], x, y, tileHash(x, y, t + 1));
+        const o = ((15 - y) * 16 + x) * 4;
+        for (let k = 0; k < 3; k++) img.data[o + k] = Math.min(255, rgb[k] * px[k] * shade);
+        img.data[o + 3] = 255;
+      }
+    }
+    tg.putImageData(img, 0, 0);
+    g.setTransform(m[0] / 16, m[1] / 16, m[2] / 16, m[3] / 16, m[4], m[5]);
+    g.drawImage(tile, 0, 0);
+  }
+  const url = c.toDataURL();
+  iconCache.set(def.id, url);
+  return url;
+}
 
 const HEART_PATH = 'M12 21.2S2.4 15 2.4 8.7A5.6 5.6 0 0 1 12 4.9a5.6 5.6 0 0 1 9.6 3.8c0 6.3-9.6 12.5-9.6 12.5z';
 
@@ -99,6 +137,81 @@ export function createHud(doc) {
     el.strengthFill.style.width = `${Math.round(wind.strength * 100)}%`;
     el.strengthFill.style.background = wind.strength > 0.72 ? 'var(--warn)' : 'var(--accent)';
     el.strengthLabel.textContent = `${wind.tierLabel()} ${Math.round(wind.speedMps)} m/s`;
+  };
+
+  // Sea chart: the nine isles from above, found ones in colour with their landmark glyph,
+  // unfound ones as grey shapes with a question mark, the player and the live wind on top.
+  const chart = document.getElementById('chart-map');
+  const cctx = chart ? chart.getContext('2d') : null;
+  let chartLand = null;
+  let chartKey = '';
+  h.drawChart = function drawChart(world, player, windAngle) {
+    if (!cctx || !world) return;
+    const size = chart.width;
+    const W = 256;
+    const k = size / W;
+    const found = world.islands.map((i) => (i.discovered ? 1 : 0)).join('');
+    if (found !== chartKey) {
+      chartKey = found;
+      const img = cctx.createImageData(size, size);
+      for (let py = 0; py < size; py++) {
+        for (let px = 0; px < size; px++) {
+          const x = Math.floor(px / k);
+          const z = Math.floor(py / k);
+          const h = world.heightAt(x, z);
+          const isle = world.islandOf(x, z);
+          let c = [11, 58, 92];
+          if (h > 13) {
+            if (isle < 0) c = [86, 96, 126];
+            else if (world.islands[isle].discovered) c = h > 16 ? [95, 168, 58] : [240, 194, 122];
+            else c = [70, 86, 104];
+          } else if (h > 9) c = [22, 120, 140];
+          const o = (py * size + px) * 4;
+          img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+        }
+      }
+      chartLand = img;
+    }
+    cctx.putImageData(chartLand, 0, 0);
+    cctx.font = '800 11px "Avenir Next", "Segoe UI", Arial, sans-serif';
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'middle';
+    for (const isle of world.islands) {
+      const x = isle.cx * k;
+      const y = isle.cz * k;
+      if (isle.discovered) {
+        cctx.fillStyle = '#ffb02e';
+        cctx.beginPath();
+        cctx.moveTo(x, y - 4); cctx.lineTo(x + 4, y); cctx.lineTo(x, y + 4); cctx.lineTo(x - 4, y);
+        cctx.closePath();
+        cctx.fill();
+      } else {
+        cctx.fillStyle = 'rgba(242, 248, 251, 0.85)';
+        cctx.fillText('?', x, y);
+      }
+    }
+    const px = player.x * k;
+    const py = player.z * k;
+    cctx.strokeStyle = '#f2fffb';
+    cctx.lineWidth = 2;
+    cctx.beginPath();
+    cctx.moveTo(px, py);
+    cctx.lineTo(px - Math.sin(player.yaw) * 9, py - Math.cos(player.yaw) * 9);
+    cctx.stroke();
+    cctx.fillStyle = '#f2fffb';
+    cctx.beginPath();
+    cctx.arc(px, py, 3.2, 0, Math.PI * 2);
+    cctx.fill();
+    cctx.save();
+    cctx.translate(size - 16, 16);
+    cctx.rotate(Math.PI - windAngle);
+    cctx.fillStyle = '#6ff0dc';
+    cctx.beginPath();
+    cctx.moveTo(0, -10); cctx.lineTo(6, 6); cctx.lineTo(0, 2); cctx.lineTo(-6, 6);
+    cctx.closePath();
+    cctx.fill();
+    cctx.restore();
+    setText(document.getElementById('chart-count'), `${world.islands.filter((i) => i.discovered).length}/${world.islands.length}`);
   };
 
   // Compass: up is north (-Z); the needle points where the wind blows toward.
@@ -200,7 +313,7 @@ export function createHud(doc) {
         return (
           `<div class="slot ${i === selected ? 'sel' : ''}">` +
           `<span class="key">${i + 1}</span>` +
-          `<span class="swatch" style="background:${hex}"></span>` +
+          `<span class="swatch" style="background:${hex} url(${blockIcon(def)}) center / 100% no-repeat"></span>` +
           `<span class="nm">${def?.name ?? ''}</span></div>`
         );
       })
