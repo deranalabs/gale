@@ -87,6 +87,13 @@ export function createHud(doc) {
     setText(el.cycleLine, `CYCLE ${cycle}`);
   };
 
+  h.setProgress = function setProgress(p) {
+    setText(document.getElementById('pg-isles'), `${p.isles}/${p.islesTotal}`);
+    setText(document.getElementById('pg-winds'), `${p.winds}/${p.windsTotal}`);
+    setText(document.getElementById('pg-storms'), String(p.storms));
+    setText(document.getElementById('pg-best'), String(p.best));
+  };
+
   h.setWind = function setWind(wind) {
     el.strengthFill.style.width = `${Math.round(wind.strength * 100)}%`;
     el.strengthFill.style.background = wind.strength > 0.72 ? 'var(--warn)' : 'var(--accent)';

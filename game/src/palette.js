@@ -4,21 +4,21 @@
 // you read here is what the screen shows on a sunlit face.
 
 export const PALETTE = {
-  zenith: 0x2e5c8a,
-  horizon: 0xf2b880,
-  stormZenith: 0x1b2440,
-  stormHorizon: 0x55637d,
-  seaDeep: 0x0f4c66,
-  seaShallow: 0x2fa3a8,
-  foam: 0xeaf7f2,
-  moss: 0x5e8c3a,
-  sand: 0xd9a86c,
-  slate: 0x5b6b7e,
-  driftwood: 0xa8663b,
-  sailRed: 0xe0603f,
-  millCream: 0xf4dfa6,
-  lamp: 0xffb43c,
-  accent: 0x8fe0d2,
+  zenith: 0x1f4e8c,
+  horizon: 0xffb877,
+  stormZenith: 0x1a1f4a,
+  stormHorizon: 0x5a5f8f,
+  seaDeep: 0x0b4f7a,
+  seaShallow: 0x1fc2c0,
+  foam: 0xf2fffb,
+  moss: 0x5fa83a,
+  sand: 0xf0c27a,
+  slate: 0x56607e,
+  driftwood: 0xb5652f,
+  sailRed: 0xf0553a,
+  millCream: 0xfbe7b5,
+  lamp: 0xffb02e,
+  accent: 0x6ff0dc,
 };
 
 // Ink, type and signal colours for the HUD and screens: all derived from the palette world.

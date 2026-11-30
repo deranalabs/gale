@@ -198,6 +198,7 @@ function resetRun() {
   run.cycleStats = [];
   run.cycle = 1;
   run.storms = 0;
+  run.windsSeen = new Set();
   run.isles = 1;
   run.seedsBanked = 0;
   run.seedsAtCycleStart = 0;
@@ -229,6 +230,7 @@ function startRun(rebuild) {
 
   events.start();
   const e = events.current;
+  run.windsSeen.add(e.id);
   wind.setEventWind(e, true);
   render.setAtmosphere(e.sky);
   contracts.beginCycle(1, run.isles);
@@ -352,6 +354,7 @@ function showScreen(name) {
 
 function onEventChange(change) {
   const e = change.event;
+  run.windsSeen.add(e.id);
   if (run.lastStorm && !e.storm) {
     run.storms += 1;
     run.counters.stormsCycle += 1;
@@ -411,7 +414,7 @@ function discoverIsle() {
   run.isles = world.islands.filter((i) => i.discovered).length;
   const gain = score.add(140 * run.isles * events.severity());
   hud.callout(`NEW ISLE · ${isle.name} <span class="n">+${gain}</span>`, 'good', 3600);
-  hud.toast(`${isle.name} · isle multiplier up`, 2600);
+  hud.toast(`${isle.name} · ${isle.lore}`, 3200);
   audio.catchSeed(true);
 }
 
@@ -570,6 +573,7 @@ function update(dt) {
       multNote: multNote(m),
     });
     hud.setEvent(activeEvent, stage?.clockText ?? events.clockText(), events.cycle, threat);
+    hud.setProgress({ isles: run.isles, islesTotal: world.islands.length, winds: run.windsSeen.size, windsTotal: Object.keys(EVENTS).length, storms: run.storms, best: Math.max(score.best, score.total) });
     hud.setWind(wind);
     hud.setHearts(hearts.count(), hearts.max);
     hud.setContracts(contracts.view());
@@ -601,8 +605,8 @@ function titleTick(dt) {
     c.fov = 55;
     c.updateProjectionMatrix();
   }
-  c.position.set(2, 72, 116);
-  c.lookAt(44, 20, 50);
+  c.position.set(40, 74, 236);
+  c.lookAt(150, 6, 128);
 }
 
 let last = performance.now();
@@ -658,6 +662,7 @@ const stageApi = {
   get camera() {
     return render.camera;
   },
+  render,
   startRun: () => startRun(false),
   endRun: (why) => endRun(why),
   forceEvent,

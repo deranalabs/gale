@@ -38,11 +38,11 @@ function faceLight(n) {
   const warm = Math.max(0, dot);
   const cool = Math.max(0, -dot);
   const up = Math.max(0, n[1]);
-  const lum = 0.7 + warm * 0.42 + up * 0.1;
+  const lum = 0.68 + warm * 0.48 + up * 0.12;
   return [
-    lum * (1 + warm * 0.12 - cool * 0.12),
-    lum * (1 + warm * 0.01 - cool * 0.02),
-    lum * (1 - warm * 0.18 + cool * 0.17),
+    lum * (1 + warm * 0.18 - cool * 0.16),
+    lum * (1 + warm * 0.03 - cool * 0.03),
+    lum * (1 - warm * 0.22 + cool * 0.24),
   ];
 }
 
@@ -72,6 +72,66 @@ function bilinear(a, b, c, d, u, v) {
   return top + (bot - top) * v;
 }
 
+
+// Pixel detail atlas: one 16x16 greyscale tile per block look, multiplied over the baked vertex colour.
+const TILE = 16;
+const TILES = ['plain', 'grassTop', 'grassSide', 'planks', 'stone', 'sand', 'weave', 'glass', 'mill'];
+function tileHash(x, y, k) {
+  let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function makeAtlas() {
+  const c = document.createElement('canvas');
+  c.width = TILE * TILES.length;
+  c.height = TILE;
+  const g = c.getContext('2d');
+  const img = g.createImageData(c.width, c.height);
+  for (let t = 0; t < TILES.length; t++) {
+    const kind = TILES[t];
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 0; x < TILE; x++) {
+        const r = tileHash(x, y, t + 1);
+        let v = 1;
+        if (kind === 'plain') v = 0.9 + r * 0.1;
+        else if (kind === 'grassTop') v = r < 0.18 ? 0.8 : r > 0.9 ? 1 : 0.92 + r * 0.06;
+        else if (kind === 'grassSide') v = y >= 12 ? (r < 0.25 ? 0.82 : 0.95) : (y === 11 && r < 0.5 ? 0.86 : 0.78 + r * 0.1);
+        else if (kind === 'planks') v = y % 4 === 3 ? 0.74 : ((x + (y >> 2) * 7) % 16 === 0 ? 0.8 : (r < 0.16 ? 0.86 : 0.94 + r * 0.05));
+        else if (kind === 'stone') v = r < 0.12 ? 0.72 : r < 0.4 ? 0.86 : 0.95;
+        else if (kind === 'sand') v = r < 0.1 ? 0.84 : r > 0.92 ? 1 : 0.94;
+        else if (kind === 'weave') v = ((x >> 2) + (y >> 2)) % 2 === 0 ? (y % 4 === 0 ? 0.76 : 0.95) : (x % 4 === 0 ? 0.76 : 0.88);
+        else if (kind === 'glass') v = x === 0 || y === 0 || x === 15 || y === 15 ? 0.78 : (x - y === 3 || x - y === 5 ? 1 : 0.93);
+        else if (kind === 'mill') v = x === 0 || y === 0 || x === 15 || y === 15 ? 0.8 : (x === 7 || x === 8 ? 0.88 : 0.97);
+        v = 1 - (1 - v) * 1.9;
+        // canvas rows run top-down; flip so v=1 (top of a side face) is the grass fringe
+        const o = ((TILE - 1 - y) * c.width + t * TILE + x) * 4;
+        img.data[o] = img.data[o + 1] = img.data[o + 2] = Math.round(v * 255);
+        img.data[o + 3] = 255;
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+function tileFor(def, face) {
+  const up = face.n[1] === 1;
+  const down = face.n[1] === -1;
+  switch (def.name) {
+    case 'Moss turf': return up ? 1 : down ? 5 : 2;
+    case 'Driftwood': return 3;
+    case 'Slate': case 'Abyss stone': return 4;
+    case 'Shoal sand': return 5;
+    case 'Breakweave': return 6;
+    case 'Skyglass': return 7;
+    case 'Windmill': return 8;
+    default: return 0;
+  }
+}
+
 function facePoint(face, u, v) {
   const a = face.c[0];
   const b = face.c[1];
@@ -98,7 +158,8 @@ export function createRender(canvas) {
   const fog = new THREE.Fog(PALETTE.horizon, 92, 310);
   scene.fog = fog;
 
-  const opaqueMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
+  const opaqueMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true, map: makeAtlas() });
+  opaqueMat.color.setScalar(1.18);
   const waterTime = { value: 0 };
   const waterMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
   waterMat.onBeforeCompile = (shader) => {
@@ -118,6 +179,9 @@ export function createRender(canvas) {
     uBottom: { value: new THREE.Vector3(...rgb(PALETTE.horizon)) },
     uSun: { value: new THREE.Vector3(SUN.x, SUN.y, SUN.z) },
     uSunColor: { value: new THREE.Vector3(...rgb(mix(PALETTE.millCream, PALETTE.lamp, 0.35))) },
+    uStorm: { value: new THREE.Vector3(...rgb(0x262b4f)) },
+    uSplitDir: { value: new THREE.Vector3(1, 0, 0) },
+    uSplit: { value: 0 },
   };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -131,6 +195,7 @@ export function createRender(canvas) {
       }`,
     fragmentShader: `varying vec3 vDir;
       uniform vec3 uTop; uniform vec3 uBottom; uniform vec3 uSun; uniform vec3 uSunColor;
+      uniform vec3 uStorm; uniform vec3 uSplitDir; uniform float uSplit;
       void main() {
         vec3 d = normalize(vDir);
         float h = clamp(d.y * 1.18 + 0.035, 0.0, 1.0);
@@ -139,6 +204,8 @@ export function createRender(canvas) {
         col += uSunColor * pow(s, 10.0) * 0.14;
         col = mix(col, uSunColor, smoothstep(0.9972, 0.9991, s));
         col += uBottom * pow(1.0 - h, 6.0) * 0.18;
+        float w = uSplit * smoothstep(-0.05, 0.55, dot(d, uSplitDir));
+        col = mix(col, mix(uStorm * 1.35, uStorm * 0.7, pow(h, 0.5)), w);
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -146,6 +213,16 @@ export function createRender(canvas) {
   skyDome.frustumCulled = false;
   skyDome.renderOrder = -10;
   scene.add(skyDome);
+
+  // Open sea out to the fog, so the archipelago never reads as a board with edges.
+  const outerSea = new THREE.Mesh(
+    new THREE.PlaneGeometry(1400, 1400),
+    new THREE.MeshBasicMaterial({ color: mix(PALETTE.seaShallow, PALETTE.seaDeep, 0.88), fog: true }),
+  );
+  outerSea.rotation.x = -Math.PI / 2;
+  outerSea.position.set(WORLD_X / 2, SEA_LEVEL + 0.8, WORLD_Z / 2);
+  outerSea.renderOrder = -5;
+  scene.add(outerSea);
 
   // ---- voxel clouds that drift with the live wind ----------------------------
   const CLOUD_BOXES = 96;
@@ -295,35 +372,204 @@ export function createRender(canvas) {
   placeGhost.visible = false;
   scene.add(placeGhost);
 
+  // ---- a living fantasy sky and sea: floating isles, gull flocks, sailboats ----
+  // Floating isles: small voxel rocks held up by the wind, each with turf, a hanging slate root
+  // and a lamp or a banner, meshed with the same face light as the world.
+  const lifeGroup = new THREE.Group();
+  scene.add(lifeGroup);
+  function voxelGroup(cells) {
+    const key = (x, y, z) => `${x},${y},${z}`;
+    const filled = new Map(cells.map((c) => [key(c[0], c[1], c[2]), c[3]]));
+    const pos = [];
+    const col = [];
+    const ind = [];
+    for (const [x, y, z, hex] of cells) {
+      const base = linear(hex);
+      for (const face of FACES) {
+        if (filled.has(key(x + face.n[0], y + face.n[1], z + face.n[2]))) continue;
+        const l = faceLight(face.n);
+        const t = 0.92 + hash3(x, y, z, 5) * 0.14;
+        const start = pos.length / 3;
+        for (const c of face.c) {
+          pos.push(x + c[0], y + c[1], z + c[2]);
+          col.push(base[0] * l[0] * t, base[1] * l[1] * t, base[2] * l[2] * t);
+        }
+        ind.push(start, start + 1, start + 2, start, start + 2, start + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(ind);
+    return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }));
+  }
+  const FLOATERS = [
+    [90, 38, 80, 4.5], [150, 41, 110, 5.5], [84, 36, 182, 4], [206, 43, 90, 4.5],
+    [120, 44, 160, 3.5], [36, 40, 118, 4], [160, 38, 30, 3.5],
+  ];
+  const floaters = FLOATERS.map(([fx, fy, fz, r], i) => {
+    const cells = [];
+    for (let y = 0; y >= -5; y--) {
+      const rr = r * (1 + y * 0.2);
+      for (let x = -6; x <= 6; x++) {
+        for (let z = -6; z <= 6; z++) {
+          const d = Math.hypot(x, z) + hash3(x, i, z, 9) * 1.1;
+          if (d > rr) continue;
+          cells.push([x, y, z, y === 0 ? PALETTE.moss : y > -2 ? PALETTE.sand : DERIVED.stone]);
+        }
+      }
+    }
+    if (i % 2 === 0) {
+      cells.push([0, 1, 0, PALETTE.driftwood], [0, 2, 0, PALETTE.lamp]);
+    } else {
+      for (let y = 1; y <= 3; y++) cells.push([1, y, -1, DERIVED.woodDark]);
+      cells.push([0, 4, -1, DERIVED.leaf], [1, 4, -1, DERIVED.leaf], [2, 4, -1, DERIVED.leaf], [1, 4, 0, DERIVED.leaf], [1, 4, -2, DERIVED.leaf], [1, 5, -1, DERIVED.leaf]);
+    }
+    const m = voxelGroup(cells);
+    m.position.set(fx, fy, fz);
+    lifeGroup.add(m);
+    return { m, y: fy, ph: i * 1.7 };
+  });
+
+  // Gulls: white chevrons wheeling over the landmarks, wings beating.
+  const gullGeo = new THREE.BufferGeometry();
+  gullGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0.25, -0.9, 0.18, -0.15, 0, 0, -0.15,
+    0, 0, 0.25, 0, 0, -0.15, 0.9, 0.18, -0.15,
+  ], 3));
+  const GULLS = 36;
+  const gulls = new THREE.InstancedMesh(gullGeo, new THREE.MeshBasicMaterial({ color: PALETTE.foam, fog: true, side: THREE.DoubleSide }), GULLS);
+  gulls.frustumCulled = false;
+  lifeGroup.add(gulls);
+  const FLOCKS = [[30, 31, 30], [122, 40, 34], [104, 112, 32], [140, 186, 38], [71, 30, 34], [172, 64, 40]];
+  const gullData = Array.from({ length: GULLS }, (_, i) => ({
+    f: FLOCKS[i % FLOCKS.length], r: 7 + (i * 3.7) % 9, sp: 0.25 + ((i * 0.37) % 0.3), ph: i * 2.4, h: (i * 1.3) % 5,
+  }));
+  const gullObj = new THREE.Object3D();
+
+  // Sailboats: driftwood hulls with cream or red sails, tacking between the isles.
+  const boats = [];
+  const hullGeo = new THREE.BoxGeometry(1.1, 0.5, 2.6);
+  const mastGeo = new THREE.BoxGeometry(0.1, 2.6, 0.1);
+  const sailGeoB = new THREE.PlaneGeometry(1.5, 2.0);
+  const hullMat = new THREE.MeshBasicMaterial({ color: DERIVED.woodDark, fog: true });
+  const sailMats = [
+    new THREE.MeshBasicMaterial({ color: PALETTE.millCream, fog: true, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: PALETTE.sailRed, fog: true, side: THREE.DoubleSide }),
+  ];
+  const ROUTES = [[96, 60, 10], [140, 92, 12], [80, 112, 8], [150, 140, 10], [100, 182, 9], [205, 110, 14], [40, 210, 12]];
+  for (let i = 0; i < ROUTES.length; i++) {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(hullGeo, hullMat);
+    g.add(hull);
+    const mast = new THREE.Mesh(mastGeo, hullMat);
+    mast.position.y = 1.5;
+    g.add(mast);
+    const sail = new THREE.Mesh(sailGeoB, sailMats[i % 2]);
+    sail.position.set(0, 1.7, 0.2);
+    sail.rotation.y = Math.PI / 2;
+    g.add(sail);
+    g.scale.setScalar(1.4);
+    lifeGroup.add(g);
+    boats.push({ g, sail, route: ROUTES[i], ph: i * 0.9 });
+  }
+
+  // The Tidewyrm: a sea serpent of teal voxels whose humps roll through the open water
+  // between the isles, red fins on its spine and lamp-bright eyes.
+  const WYRM_BODY = mix(PALETTE.seaDeep, PALETTE.accent, 0.38);
+  const WYRM_BELLY = mix(PALETTE.accent, PALETTE.foam, 0.35);
+  function wyrmSegment(head) {
+    const cells = [];
+    const len = head ? 4 : 2;
+    for (let z = 0; z < len; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -1; y <= 1; y++) cells.push([x, y, z, y === -1 ? WYRM_BELLY : WYRM_BODY]);
+      }
+    }
+    if (head) {
+      cells.push([-1, 0, 4, WYRM_BODY], [0, 0, 4, WYRM_BODY], [1, 0, 4, WYRM_BODY], [0, -1, 4, WYRM_BELLY]);
+      cells.push([-2, 1, 2, PALETTE.lamp], [2, 1, 2, PALETTE.lamp]);
+      cells.push([-1, 2, 0, PALETTE.sailRed], [1, 2, 0, PALETTE.sailRed], [-1, 3, -0, PALETTE.sailRed], [1, 3, 0, PALETTE.sailRed]);
+    } else {
+      cells.push([0, 2, 0, PALETTE.sailRed], [0, 3, 0, PALETTE.sailRed]);
+    }
+    const m = voxelGroup(cells);
+    m.geometry.translate(0, 0, -len / 2);
+    lifeGroup.add(m);
+    return m;
+  }
+  const WYRM = { cx: 100, cz: 182, r: 10 };
+  const wyrm = [wyrmSegment(true)];
+  for (let k = 0; k < 9; k++) wyrm.push(wyrmSegment(false));
+  function wyrmTick(t) {
+    for (let k = 0; k < wyrm.length; k++) {
+      const a = t * 0.11 - k * 0.2;
+      const rise = Math.max(0, Math.sin(t * 0.7 - k * 0.75));
+      wyrm[k].position.set(WYRM.cx + Math.cos(a) * WYRM.r, SEA_LEVEL - 0.8 + rise * 2.6, WYRM.cz + Math.sin(a) * WYRM.r);
+      wyrm[k].rotation.set(-Math.cos(t * 0.7 - k * 0.75) * 0.35 * Math.sign(rise || 1), -a, 0);
+    }
+  }
+
+  function lifeTick(t) {
+    wyrmTick(t);
+    for (const f of floaters) {
+      f.m.position.y = f.y + Math.sin(t * 0.35 + f.ph) * 0.6;
+      f.m.rotation.y = Math.sin(t * 0.05 + f.ph) * 0.2;
+    }
+    for (let i = 0; i < GULLS; i++) {
+      const g = gullData[i];
+      const a = t * g.sp + g.ph;
+      gullObj.position.set(g.f[0] + Math.cos(a) * g.r, g.f[2] + g.h + Math.sin(t * 0.7 + i) * 0.6, g.f[1] + Math.sin(a) * g.r);
+      gullObj.rotation.set(0, -a, 0);
+      const flap = 0.55 + Math.abs(Math.sin(t * 6 + i)) * 0.6;
+      gullObj.scale.set(1, flap, 1);
+      gullObj.updateMatrix();
+      gulls.setMatrixAt(i, gullObj.matrix);
+    }
+    gulls.instanceMatrix.needsUpdate = true;
+    for (const b of boats) {
+      const [rx, rz, rr] = b.route;
+      const a = t * 0.02 + b.ph;
+      b.g.position.set(rx + Math.cos(a) * rr, SEA_LEVEL + 1.05 + Math.sin(t * 1.3 + b.ph) * 0.08, rz + Math.sin(a) * rr);
+      b.g.rotation.y = -a;
+      b.g.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.05;
+      b.sail.rotation.y = Math.PI / 2 + Math.sin(windAngle) * 0.4;
+    }
+  }
+
+
   // ---- windmill rotors ----
   const rotorGroup = new THREE.Group();
   scene.add(rotorGroup);
   const rotors = [];
   const rotorMat = new THREE.MeshBasicMaterial({ color: PALETTE.millCream, fog: true });
   const rotorMat2 = new THREE.MeshBasicMaterial({ color: PALETTE.sailRed, fog: true });
-  const sparGeo = new THREE.BoxGeometry(0.13, 2.9, 0.13);
-  const sailGeo = new THREE.BoxGeometry(0.86, 2.1, 0.08);
-  const tipGeo = new THREE.BoxGeometry(0.88, 0.36, 0.1);
-  const barGeo = new THREE.BoxGeometry(0.94, 0.1, 0.09);
+  const rotorWood = new THREE.MeshBasicMaterial({ color: DERIVED.woodDark, fog: true });
+  const sparGeo = new THREE.BoxGeometry(0.16, 3.0, 0.16);
+  const sailGeo = new THREE.BoxGeometry(0.62, 2.2, 0.05);
+  const railGeo = new THREE.BoxGeometry(0.08, 2.3, 0.1);
+  const barGeo = new THREE.BoxGeometry(0.78, 0.07, 0.1);
   const hubGeo = new THREE.SphereGeometry(0.3, 8, 6);
   function makeRotor() {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      // Four big readable sails with a cream panel, a red tip and one crossbar each.
+      // A dark driftwood lattice with a sailcloth panel on one side, like a real tower mill.
       const arm = new THREE.Group();
       arm.rotation.z = (i * Math.PI) / 2;
-      const spar = new THREE.Mesh(sparGeo, rotorMat);
-      spar.position.y = 1.45;
+      const spar = new THREE.Mesh(sparGeo, rotorWood);
+      spar.position.y = 1.5;
       arm.add(spar);
-      const sail = new THREE.Mesh(sailGeo, rotorMat);
-      sail.position.set(0.02, 1.5, 0.04);
+      const sail = new THREE.Mesh(sailGeo, i % 2 ? rotorMat2 : rotorMat);
+      sail.position.set(0.42, 1.75, 0.03);
       arm.add(sail);
-      const tip = new THREE.Mesh(tipGeo, rotorMat2);
-      tip.position.set(0.02, 2.68, 0.05);
-      arm.add(tip);
-      const bar = new THREE.Mesh(barGeo, rotorMat2);
-      bar.position.set(0.02, 1.86, 0.06);
-      arm.add(bar);
+      const rail = new THREE.Mesh(railGeo, rotorWood);
+      rail.position.set(0.76, 1.75, 0.06);
+      arm.add(rail);
+      for (let b = 0; b < 4; b++) {
+        const bar = new THREE.Mesh(barGeo, rotorWood);
+        bar.position.set(0.38, 0.8 + b * 0.66, 0.07);
+        arm.add(bar);
+      }
       g.add(arm);
     }
     const hub = new THREE.Mesh(hubGeo, rotorMat2);
@@ -663,6 +909,7 @@ export function createRender(canvas) {
     if (!world) return;
     const pos = [];
     const col = [];
+    const uvs = [];
     const ind = [];
     const wpos = [];
     const wcol = [];
@@ -684,13 +931,15 @@ export function createRender(canvas) {
           const cols = isWater ? wcol : col;
           const indices = isWater ? wind : ind;
           const tint = def.glow ? 1 : voxelTint(x, y, z) * heightTint(y);
-          const baseCol = def.glow ? [1, 1, 1] : linear(def.color);
+          const baseCol = linear(def.color);
           // Sea colour comes from the depth of the seabed under this column.
           let waterHex = PALETTE.seaShallow;
           if (isWater) {
             const bed = world.heightAt(x, z);
             const depth = Math.max(0, SEA_LEVEL - (bed < 0 ? SEA_LEVEL - 7 : bed));
-            const deep = Math.min(1, Math.pow(depth / 8, 0.8));
+            let deep = Math.min(1, Math.pow(depth / 8, 0.8));
+            const edge = Math.min(x, z, WORLD_X - 1 - x, WORLD_Z - 1 - z);
+            if (edge < 10) deep = deep + (0.88 - deep) * (1 - edge / 10);
             waterHex = mix(PALETTE.seaShallow, PALETTE.seaDeep, deep);
           }
           for (let f = 0; f < FACES.length; f++) {
@@ -746,6 +995,7 @@ export function createRender(canvas) {
                   const grain = def.glow ? 1 : 1 + (hash3(x + u * 5, y + v * 3, z, 11) - 0.5) * 0.09;
                   const shade = tint * edge * grain * shadow * aoF;
                   base.push(x + p[0], y + p[1], z + p[2]);
+                  if (!isWater) uvs.push((tileFor(def, face) + (def.glow ? 0.5 : u)) / TILES.length, def.glow ? 0.5 : v);
                   if (isWater) {
                     cols.push(waterCol[0], waterCol[1], waterCol[2]);
                   } else {
@@ -767,6 +1017,7 @@ export function createRender(canvas) {
     const opaqueGeo = new THREE.BufferGeometry();
     opaqueGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     opaqueGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    opaqueGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     opaqueGeo.setIndex(ind);
     opaqueGeo.computeBoundingSphere();
     const opaque = new THREE.Mesh(opaqueGeo, opaqueMat);
@@ -857,6 +1108,11 @@ export function createRender(canvas) {
         cloudStorm = storm;
         paintClouds();
       }
+    },
+
+    setSkySplit(x, z, amount) {
+      skyUniforms.uSplitDir.value.set(x, 0, z).normalize();
+      skyUniforms.uSplit.value = amount;
     },
 
     setWind(angle, strength) {
@@ -1091,6 +1347,7 @@ export function createRender(canvas) {
 
     update(dt, playerPos) {
       elapsed += dt;
+      lifeTick(elapsed);
       waterTime.value = elapsed;
       skyDome.position.copy(camera.position);
 

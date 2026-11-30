@@ -103,6 +103,7 @@ export function createStage(game) {
     game.camera.fov = 60;
     game.camera.updateProjectionMatrix();
     s.cam = { pos: [8, b + 11, 51], target: [38, b - 1.5, 46] };
+    s.sky = { sky: 0x3b6f8f, horizon: 0xf6c070, fogColor: 0xf3c27a, fogNear: 90, fogFar: 300 };
 
     s.body = (dt) => {
       s.paneTimer += dt;
@@ -340,6 +341,10 @@ export function createStage(game) {
         step.done = true;
         step.run();
       }
+    }
+    if (s.sky) {
+      game.render.setAtmosphere(s.sky);
+      game.render.setSkySplit(-(s.cam.target[2] - s.cam.pos[2]), s.cam.target[0] - s.cam.pos[0], 1);
     }
     if (s.cam) {
       const c = game.camera;

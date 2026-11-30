@@ -7,9 +7,9 @@
 <style>
   :root {
     --ink: #0b1018;
-    --panel: rgba(9, 17, 26, 0.78);
+    --panel: rgba(12, 18, 34, 0.8);
     --panel-solid: #0d1a26;
-    --line: rgba(190, 226, 240, 0.28);
+    --line: rgba(255, 196, 120, 0.34);
     --text: #f2f8fb;
     --dim: #a9c2cf;
     --accent: #7fe3d4;
@@ -285,6 +285,9 @@
     font-size: 16px; font-weight: 800; letter-spacing: 0.1em; padding: 12px 22px; border-radius: 8px;
     background: rgba(9,17,26,0.9); border: 1px solid var(--line);
   }
+  #progress { display: flex; gap: 12px; justify-content: center; margin-top: 4px; font-size: 11px; letter-spacing: 0.12em; color: var(--dim); white-space: nowrap; }
+  #progress b { font-size: 18px; font-weight: 900; color: var(--text); letter-spacing: 0.02em; margin-right: 3px; }
+  #toast { top: 34%; }
 </style>
 </head>
 <body>
@@ -312,6 +315,7 @@
         </div>
       </div>
       <div id="cycle-line">CYCLE 1</div>
+      <div id="progress"><span><b id="pg-isles">1/3</b> ISLES</span><span><b id="pg-winds">1/6</b> WINDS SEEN</span><span><b id="pg-storms">0</b> STORMS</span><span><b id="pg-best">0</b> BEST</span></div>
     </div>
 
     <div id="forecast" class="panel">
@@ -338,9 +342,9 @@
     <h1 class="title-logo">GAL<span>E</span></h1>
     <p class="title-sub">a voxel archipelago / the wind owns the world</p>
     <div id="title-winds" class="title-winds"></div>
-    <p class="title-line">3 isles · 6 winds · 11 contracts · upgrades between cycles</p>
+    <p class="title-line">9 isles · 6 winds · 11 contracts · upgrades between cycles</p>
     <p class="title-blurb">
-      Three isles, six winds, one rule: nothing you build stays up by itself.
+      The wind-folk left nine isles to the gale, each with one landmark still standing. Find them all, from the home cay to the Great Wind Temple at Sunward Reach. Six winds, one rule: nothing you build stays up by itself.
       Raise a windmill to bank the gusts, run a windbreak to keep the storm off your glass,
       catch the seeds riding the lanes, and when TAILWIND comes, jump and let it carry you to the next isle.
     </p>
